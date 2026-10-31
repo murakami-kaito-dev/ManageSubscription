@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show Rect;
 
 import 'package:csv/csv.dart';
 import 'package:intl/intl.dart';
@@ -11,14 +12,20 @@ import '../../data/models/subscription.dart';
 
 /// Builds a CSV of all subscriptions and hands it to the OS share sheet.
 /// Premium-only; the caller gates access.
+///
+/// Throws on failure (file write / share sheet). The caller must catch and
+/// tell the user — an uncaught error here looks like "tapping does nothing".
+/// [sharePositionOrigin] is the global rect the sheet anchors to; iPad / Mac
+/// need it to present the sheet at all.
 class CsvExportService {
   const CsvExportService();
 
   Future<void> exportSubscriptions(
     List<Subscription> subs,
     Map<String, Category> categories,
-    Map<String, PaymentMethod> methods,
-  ) async {
+    Map<String, PaymentMethod> methods, {
+    Rect? sharePositionOrigin,
+  }) async {
     final df = DateFormat('yyyy/MM/dd');
     final rows = <List<Object?>>[
       [
@@ -68,6 +75,7 @@ class CsvExportService {
     await Share.shareXFiles(
       [XFile(file.path, mimeType: 'text/csv')],
       subject: 'サブスクリプション一覧 ($stamp)',
+      sharePositionOrigin: sharePositionOrigin,
     );
   }
 }

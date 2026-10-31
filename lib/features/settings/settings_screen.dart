@@ -40,11 +40,25 @@ class SettingsScreen extends ConsumerWidget {
           .showSnackBar(const SnackBar(content: Text('エクスポートするデータがありません')));
       return;
     }
-    await ref.read(csvExportServiceProvider).exportSubscriptions(
-          subs,
-          ref.read(categoriesMapProvider),
-          ref.read(paymentMethodsMapProvider),
-        );
+    // Anchor for the share sheet (required on iPad / Mac to present at all).
+    final box = context.findRenderObject() as RenderBox?;
+    final origin =
+        box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    try {
+      await ref.read(csvExportServiceProvider).exportSubscriptions(
+            subs,
+            ref.read(categoriesMapProvider),
+            ref.read(paymentMethodsMapProvider),
+            sharePositionOrigin: origin,
+          );
+    } catch (e, st) {
+      // Previously uncaught: a failure here looked like "nothing happens".
+      debugPrint('CSV export failed: $e\n$st');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('CSVの書き出しに失敗しました（$e）')));
+      }
+    }
   }
 
   Future<void> _importCsv(BuildContext context, WidgetRef ref) async {

@@ -54,12 +54,24 @@ class CsvImportHelpScreen extends StatelessWidget {
     return '﻿${const ListToCsvConverter().convert(rows)}';
   }
 
-  Future<void> _shareSample() async {
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/subscriptions_template.csv');
-    await file.writeAsString(_sampleCsvString());
-    await Share.shareXFiles([XFile(file.path, mimeType: 'text/csv')],
-        subject: 'サブスク家計簿 CSVテンプレート');
+  Future<void> _shareSample(BuildContext context) async {
+    // Anchor for the share sheet (required on iPad / Mac to present at all).
+    final box = context.findRenderObject() as RenderBox?;
+    final origin =
+        box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    try {
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/subscriptions_template.csv');
+      await file.writeAsString(_sampleCsvString());
+      await Share.shareXFiles([XFile(file.path, mimeType: 'text/csv')],
+          subject: 'サブスク家計簿 CSVテンプレート', sharePositionOrigin: origin);
+    } catch (e, st) {
+      debugPrint('CSV template share failed: $e\n$st');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('テンプレートを共有できませんでした（$e）')));
+      }
+    }
   }
 
   @override
@@ -106,7 +118,7 @@ class CsvImportHelpScreen extends StatelessWidget {
                   SoftButton(
                     label: 'テンプレート（サンプル）を共有',
                     icon: Icons.description_rounded,
-                    onPressed: _shareSample,
+                    onPressed: () => _shareSample(context),
                   ),
                 ],
               ),
