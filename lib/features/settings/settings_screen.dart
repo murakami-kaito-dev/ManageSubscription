@@ -10,6 +10,7 @@ import '../../core/theme/app_shadows.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/utils/currency.dart';
+import '../../core/utils/share_origin.dart';
 import '../../core/widgets/premium_crown.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_header.dart';
@@ -29,7 +30,10 @@ import 'feedback_sheet.dart';
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
-  Future<void> _exportCsv(BuildContext context, WidgetRef ref) async {
+  /// [origin] is the tapped row's rect — the share sheet anchors to it (see
+  /// [shareOriginOf]; without it iOS 26 silently shows nothing).
+  Future<void> _exportCsv(
+      BuildContext context, WidgetRef ref, Rect origin) async {
     if (!ref.read(premiumProvider)) {
       PremiumScreen.show(context, reason: 'CSVエクスポートはプレミアム機能です。');
       return;
@@ -40,10 +44,6 @@ class SettingsScreen extends ConsumerWidget {
           .showSnackBar(const SnackBar(content: Text('エクスポートするデータがありません')));
       return;
     }
-    // Anchor for the share sheet (required on iPad / Mac to present at all).
-    final box = context.findRenderObject() as RenderBox?;
-    final origin =
-        box == null ? null : box.localToGlobal(Offset.zero) & box.size;
     try {
       await ref.read(csvExportServiceProvider).exportSubscriptions(
             subs,
@@ -52,11 +52,25 @@ class SettingsScreen extends ConsumerWidget {
             sharePositionOrigin: origin,
           );
     } catch (e, st) {
-      // Previously uncaught: a failure here looked like "nothing happens".
+      // Never fail silently: an uncaught error here looked like "nothing happens".
       debugPrint('CSV export failed: $e\n$st');
       if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('CSVを書き出せませんでした。時間をおいて再度お試しください。')));
+      }
+    }
+  }
+
+  Future<void> _shareApp(BuildContext context, Rect origin) async {
+    try {
+      await Share.share(
+          'サブスク家計簿で毎月の固定費を見える化しよう！\n${StoreLinks.shareUrl()}',
+          sharePositionOrigin: origin);
+    } catch (e) {
+      debugPrint('App share failed: $e');
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('CSVの書き出しに失敗しました（$e）')));
+            const SnackBar(content: Text('共有画面を開けませんでした。')));
       }
     }
   }
@@ -145,13 +159,16 @@ class SettingsScreen extends ConsumerWidget {
                           onTap: () => _pickAccent(context, ref),
                         ),
                         const _Div(),
-                        _Row(
-                          icon: Icons.description_rounded,
-                          label: 'データをCSVエクスポート',
-                          // Crown only for non-premium (already-premium users
-                          // shouldn't see the upsell marker).
-                          premium: !isPremium,
-                          onTap: () => _exportCsv(context, ref),
+                        Builder(
+                          builder: (rowContext) => _Row(
+                            icon: Icons.description_rounded,
+                            label: 'データをCSVエクスポート',
+                            // Crown only for non-premium (already-premium users
+                            // shouldn't see the upsell marker).
+                            premium: !isPremium,
+                            onTap: () => _exportCsv(
+                                context, ref, shareOriginOf(rowContext)),
+                          ),
                         ),
                         const _Div(),
                         _Row(
@@ -190,12 +207,13 @@ class SettingsScreen extends ConsumerWidget {
                               ref.read(ratingServiceProvider).rate(),
                         ),
                         const _Div(),
-                        _Row(
-                          icon: Icons.share_rounded,
-                          label: 'シェア',
-                          onTap: () => Share.share(
-                              'サブスク家計簿で毎月の固定費を見える化しよう！\n'
-                              '${StoreLinks.shareUrl()}'),
+                        Builder(
+                          builder: (rowContext) => _Row(
+                            icon: Icons.share_rounded,
+                            label: 'シェア',
+                            onTap: () =>
+                                _shareApp(context, shareOriginOf(rowContext)),
+                          ),
                         ),
                         const _Div(),
                         _Row(

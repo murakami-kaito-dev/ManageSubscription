@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/share_origin.dart';
 import '../../core/utils/text_input.dart';
 import '../../core/widgets/soft_button.dart';
 
@@ -52,6 +53,8 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
+    // Captured before any await (share-sheet anchor for the fallback below).
+    final shareOrigin = shareOriginOf(context);
     setState(() => _sending = true);
 
     const subject = '【サブスク家計簿】ご意見・ご要望';
@@ -81,7 +84,8 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
     } catch (_) {}
     if (!launched) {
       try {
-        await Share.share('$subject\n\n$text', subject: subject);
+        await Share.share('$subject\n\n$text',
+            subject: subject, sharePositionOrigin: shareOrigin);
         launched = true;
       } catch (_) {}
     }

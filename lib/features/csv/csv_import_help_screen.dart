@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/share_origin.dart';
 import '../../core/widgets/soft_button.dart';
 import '../../core/widgets/soft_card.dart';
 import '../../core/widgets/soft_header.dart';
@@ -54,11 +55,9 @@ class CsvImportHelpScreen extends StatelessWidget {
     return '﻿${const ListToCsvConverter().convert(rows)}';
   }
 
+  /// [context] is the tapped button's — the share sheet anchors to it.
   Future<void> _shareSample(BuildContext context) async {
-    // Anchor for the share sheet (required on iPad / Mac to present at all).
-    final box = context.findRenderObject() as RenderBox?;
-    final origin =
-        box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    final origin = shareOriginOf(context);
     try {
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/subscriptions_template.csv');
@@ -69,7 +68,7 @@ class CsvImportHelpScreen extends StatelessWidget {
       debugPrint('CSV template share failed: $e\n$st');
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('テンプレートを共有できませんでした（$e）')));
+            const SnackBar(content: Text('テンプレートを共有できませんでした。')));
       }
     }
   }
@@ -115,10 +114,12 @@ class CsvImportHelpScreen extends StatelessWidget {
                     const Gap(AppSpacing.sm),
                   ],
                   const Gap(AppSpacing.md),
-                  SoftButton(
-                    label: 'テンプレート（サンプル）を共有',
-                    icon: Icons.description_rounded,
-                    onPressed: () => _shareSample(context),
+                  Builder(
+                    builder: (buttonContext) => SoftButton(
+                      label: 'テンプレート（サンプル）を共有',
+                      icon: Icons.description_rounded,
+                      onPressed: () => _shareSample(buttonContext),
+                    ),
                   ),
                 ],
               ),
