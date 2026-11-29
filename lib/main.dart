@@ -8,7 +8,6 @@ import 'core/utils/image_paths.dart';
 import 'data/database/app_database.dart';
 import 'data/repositories/subscription_repository.dart';
 import 'providers/core_providers.dart';
-// import 'services/ads/ad_service.dart'; // 広告は無効化中
 import 'services/catalog/catalog_service.dart';
 import 'services/currency/rates_service.dart';
 import 'services/notifications/notification_service.dart';
@@ -46,9 +45,8 @@ Future<void> main() async {
   await catalog.loadLocal();
 
   // Notifications init is best-effort and must never block startup.
-  // 広告は全面的に無効化してあり、AdMob SDK は依存ごと外してある
-  // （復活手順は ad_service.dart のヘッダー参照）。
-  // if (kAdsEnabled) await AdService.instance.init();
+  // 広告（AdMob）はここでは起動しない：無料会員の画面にバナー枠が載った時点で
+  // AdService.ensureInitialized() が同意→ATT→SDK初期化を行う（プレミアムは起動すらしない）。
   await NotificationService.instance.init();
 
   runApp(

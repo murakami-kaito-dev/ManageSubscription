@@ -2,15 +2,16 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- このアプリはトラッキングを一切行わない。広告SDK(AdMob)は依存ごと外してあり、
-	     ATT の許可も求めない。 -->
+	<!-- アプリ自身のコードはトラッキングしない。無料会員向けの広告（Google Mobile Ads SDK）は
+	     ATT の許可を得たときだけ IDFA を使い、その収集・トラッキングの申告は SDK が同梱する
+	     プライバシーマニフェストに含まれる（Xcode のプライバシーレポートで合算される）。 -->
 	<key>NSPrivacyTracking</key>
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
 
-	<!-- 収集するデータは無し。サブスクの記録はすべて端末内の SQLite に保存され、
-	     外部に送信しない。為替レートの取得は公開APIへの読み取りのみで、
+	<!-- アプリ自身が収集するデータは無し。サブスクの記録はすべて端末内の SQLite に保存され、
+	     外部に送信しない（広告 SDK の収集分は SDK のマニフェスト側）。為替レートの取得は公開APIへの読み取りのみで、
 	     ユーザーのデータを送らない。課金(RevenueCat)のSDKは自身の
 	     プライバシーマニフェストを同梱しているため、ここには記載しない。 -->
 	<key>NSPrivacyCollectedDataTypes</key>

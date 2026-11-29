@@ -54,7 +54,26 @@
 - 下部に無料 vs プレミアムの比較表（全✓行は非掲載）。「無料プランのまま使う」で閉じる。復元・規約・ポリシー
 
 ## 広告
-`kAdsEnabled=false`（`services/ads/ad_service.dart`）。v1は広告なし。将来 true で「プレミアムは非表示」。
+**2026-11-29 に再有効化**（`kAdsEnabled=true`、`services/ads/ad_service.dart`）。無料会員のみホーム下部にバナー、プレミアムは非表示。
+2026-08-14〜11-28 は広告なし（依存ごとコメントアウトしていた）。
+
+| 項目 | 値 |
+|---|---|
+| AdMob App ID（iOS） | `ca-app-pub-5314442621071950~3870376401`（`Info.plist` の `GADApplicationIdentifier`） |
+| バナー `home_banner`（iOS） | `ca-app-pub-5314442621071950/8251253358`（Release のみ。Debug は Google テスト ID） |
+| Android | 未登録（配信していない）。テスト App ID / テストユニットのまま |
+
+- 起動順：UMP 同意 → ATT（未決定なら）→ `MobileAds.initialize`。**バナー枠が載った時点で初めて起動**（プレミアムは起動しない）。
+- `Info.plist`：`NSUserTrackingUsageDescription`、Google 推奨 `SKAdNetworkItems` 50件（2026-01-30 版）。
+- **SDK の期限**：`google_mobile_ads` 5.3.1（iOS SDK 11.x）は 2026-02 に非推奨、**2027 年 Q2 にサンセット予定**
+  （developers.google.com/admob/ios/deprecation）。それまでに Flutter を上げて 6.x 以降へ移行すること。
+
+### 人手作業（AdMob / ASC）
+- [x] AdMob にアプリ登録・バナーユニット作成（2026-11-29）
+- [ ] プライバシーとメッセージ：GDPR 同意メッセージ・IDFA 説明メッセージをこのアプリにも適用して公開
+- [ ] app-ads.txt を `https://murakami-kaito-dev.github.io/app-ads.txt` に置く（ユーザーサイト用リポジトリが必要）
+- [ ] ASC「App のプライバシー」を広告込みの申告に更新（広告入りバージョンの提出時に公開）
+- [ ] プライバシーポリシー（submana-legal）に AdMob 利用を追記
 
 ## テスト
 `test/monetization_test.dart`（新規=無料/購入で付与とプラン記録）、`test/logic_test.dart`（無料枠ゲート）。

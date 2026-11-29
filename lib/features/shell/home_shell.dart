@@ -15,8 +15,7 @@ import '../history/history_screen.dart';
 import '../home/home_screen.dart';
 import '../premium/limit_gate.dart';
 import '../subscription/subscription_form_screen.dart';
-// 広告は無効化中（ad_service.dart のヘッダー参照）。
-// import 'banner_ad_slot.dart';
+import 'banner_ad_slot.dart';
 
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
@@ -102,7 +101,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
         bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // const BannerAdSlot(),
+            const BannerAdSlot(),
             _SoftNavBar(
               index: _index,
               tabs: _tabs,

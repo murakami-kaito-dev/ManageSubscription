@@ -5,7 +5,7 @@
 - **Riverpod**（flutter_riverpod）— 状態管理
 - **sqflite** — サブスク/カテゴリ/支払い方法の永続化
 - **SharedPreferences** — 設定・フラグ（試用開始日、テーマ色、レビュー表示済み等）。※アプリ全体の通知ON/OFFは廃止（通知は各アイテムのルールが真実の源）
-- 主なパッケージ: fl_chart（グラフ）, table_calendar（カレンダー）, flutter_local_notifications ＋ flutter_timezone（通知）, image_picker ＋ image_cropper（アイコン画像）, file_picker（CSV選択）, csv（CSV入出力）, share_plus（共有）, purchases_flutter（RevenueCat）, in_app_review（評価）, http（為替・フィードバック）, url_launcher（規約/ポリシー）
+- 主なパッケージ: fl_chart（グラフ）, table_calendar（カレンダー）, flutter_local_notifications ＋ flutter_timezone（通知）, image_picker ＋ image_cropper（アイコン画像）, file_picker（CSV選択）, csv（CSV入出力）, share_plus（共有）, purchases_flutter（RevenueCat）, google_mobile_ads 5.3.1 ＋ app_tracking_transparency（広告・無料会員のみ）, in_app_review（評価）, http（為替・フィードバック）, url_launcher（規約/ポリシー）
 
 ## レイヤ構成（`lib/`）
 - `main.dart` — 起動時初期化（DB/prefs/画像パス/為替/購入の順）、`ProviderScope` overrides。**通知の再スケジュールは `runApp` の後に fire-and-forget で実行**（起動クリティカルパスから外す。[起動コスト](#起動コストとスケール)参照）
@@ -15,6 +15,13 @@
 - `providers/` — `core_providers`（DB/prefs/サービス）、`subscription_providers`、`analytics_providers`、`settings_provider`、`premium_provider`
 - `features/` — 画面ごと（home / subscription（編集/追加）/ analytics / calendar / history / csv（取込UI）/ settings / premium / rating / notifications / shell）
 - `services/` — ads / catalog / csv / currency / image / notifications / purchases / rating / widget
+
+## 広告（AdMob・AdService）— 2026-11-29 再有効化
+- **無料会員だけ**ホーム下部にバナー（`features/shell/banner_ad_slot.dart`）。プレミアムは枠ごと出さない。
+- **広告 SDK は起動時に初期化しない**：無料会員の画面にバナー枠が載った時点で `AdService.ensureInitialized()` が
+  UMP 同意 → ATT（未決定なら）→ `MobileAds.initialize` を1回だけ行う。→ プレミアム会員には同意画面も ATT も出ない。
+- ID：App ID は `Info.plist` の `GADApplicationIdentifier`、バナーのユニット ID は `ad_service.dart`
+  （Release＝本番 / Debug＝Google テスト ID）。詳細と本番 ID は [monetization.md](monetization.md) の「広告」。
 
 ## クイック追加カタログ（サーバー配信・CatalogService）
 - **目的**: 「＋」のかんたん追加メニュー（人気サブスク20件の公式価格＋固定費8件）を、

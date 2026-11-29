@@ -43,10 +43,11 @@ dependencies:
   path_provider: ^2.1.5
   fl_chart: 0.69.2
   table_calendar: ^3.1.3
-  # 広告は出さない方針のため依存ごと無効化（2026-08-14）。SDK をリンクしないので
-  # アプリサイズと起動時のプラグイン登録が減る。復活手順は
-  # lib/services/ads/ad_service.dart のヘッダーを参照。
-  # google_mobile_ads: ^5.3.1
+  # 広告（AdMob）。2026-11-29 に再有効化（無料会員のみ下部バナー）。
+  # 5.3.1 固定：Flutter 3.24 で使える最終系統。中身の iOS SDK 11.x は 2027 Q2 サンセット予定
+  # → それまでに Flutter を上げて 6.x 以降へ（lib/services/ads/ad_service.dart のヘッダー参照）。
+  google_mobile_ads: 5.3.1
+  app_tracking_transparency: 2.0.7
   purchases_flutter: ^10.7.0
   csv: ^6.0.0
   share_plus: ^10.1.4
