@@ -73,7 +73,7 @@
 - [x] プライバシーとメッセージ：GDPR 同意メッセージを公開（2026-11-29。既定言語 日本語、同意／オプション管理／同意しない＝オン、閉じる＝オフ）
 - [ ] （任意）IDFA 説明メッセージ。無くてもアプリが同意後に ATT を自前で出す
 - [ ] ASC のマーケティング URL が**空**（2026-11-29 確認）。app-ads.txt の検出に必須 → 2.4.0 申請時に `https://murakami-kaito-dev.github.io/submana-legal/` を設定
-- [ ] app-ads.txt を `https://murakami-kaito-dev.github.io/app-ads.txt` に置く（ユーザーサイト用リポジトリが必要）
+- [x] app-ads.txt を `https://murakami-kaito-dev.github.io/app-ads.txt` に公開（2026-11-29。リポジトリ `murakami-kaito-dev.github.io`＝GitHub Pages のユーザーサイト。スキマブロックと共通の1行）
 - [ ] ASC「App のプライバシー」を広告込みの申告に更新（広告入りバージョンの提出時に公開）
 - [ ] プライバシーポリシー（submana-legal）に AdMob 利用を追記
 
