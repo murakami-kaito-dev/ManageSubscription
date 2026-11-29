@@ -8,7 +8,7 @@
 
 ---
 
-## 2.4.0 (build 24) — 2026-11-29 · TestFlight（アップロード中／本記録は配信前に作成）
+## 2.4.0 (build 24) — 2026-11-29 · TestFlight（アップロード完了）
 
 **広告（AdMob）を再有効化した最初のビルド。** 無料会員のみホーム下部にバナー、プレミアムは非表示。
 
@@ -27,8 +27,17 @@
 AdMob の GDPR 同意メッセージ公開／プライバシーポリシーに AdMob を追記／ASC「App のプライバシー」を広告込みに更新・公開／
 マーケティング URL を設定（app-ads.txt の検出に必要。公開後に App Store ページへ反映）。
 
-**配信**: TestFlight（アップロード結果はこの記録の後に追記）
-**状態**: アップロード作業中
+**配信**: App Store Connect へアップロード成功（2026-11-29 20:00 JST、`UPLOAD SUCCEEDED`、
+Delivery UUID `4b8b9205-9ba6-48fb-bc81-6d507c6caebf`、40.6MB）。
+`ios/scripts/upload_to_appstore.sh` 一発で完了（2.3.1 でハマった署名エラーは再発せず、
+`flutter build ipa --release` がそのまま通った）。
+警告1件：`SDK version issue (90725)` — iOS 26.2 SDK でのビルド。
+**2027年4月以降は iOS 27 SDK（Xcode 27）以降が必須**になるという将来の予告で、今回の配信には影響しない。
+
+**状態**: TestFlight アップロード済み（Apple の処理待ち。通常 5〜30 分で TestFlight に出る）。
+**App Store には未提出**。実機で CSV エクスポートの共有シート／新アイコン／無料状態のバナー表示を
+確認してから、別途提出する（提出したら `v2.4.0` タグを付けて push）。
+analyze 0 issues / テスト 28件グリーン（変更部分のみ）。
 
 ## 2.3.1 (build 23) — 2026-11-19 · TestFlight のみ（期限切れの差し替え）
 
