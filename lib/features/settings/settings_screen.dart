@@ -245,11 +245,11 @@ class SettingsScreen extends ConsumerWidget {
                                             : 'デバッグ: プレミアム OFF')));
                               }
                             },
-                            child: Text('v2.3.0',
+                            child: Text('v2.4.0',
                                 style: AppType.body(12,
                                     color: AppColors.textMuted)),
                           )
-                        : Text('v2.3.0',
+                        : Text('v2.4.0',
                             style:
                                 AppType.body(12, color: AppColors.textMuted)),
                   ),

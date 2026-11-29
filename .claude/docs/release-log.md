@@ -8,6 +8,28 @@
 
 ---
 
+## 2.4.0 (build 24) — 2026-11-29 · TestFlight（アップロード中／本記録は配信前に作成）
+
+**広告（AdMob）を再有効化した最初のビルド。** 無料会員のみホーム下部にバナー、プレミアムは非表示。
+
+- **広告（AdMob）**：本番 App ID `…~3870376401` / バナー `home_banner`。広告 SDK は起動時ではなく
+  **無料会員の画面にバナー枠が載った時点**で UMP 同意 → ATT → `MobileAds.initialize`。
+  プレミアムは SDK を起動しない（同意画面も ATT も出ない）。`google_mobile_ads` 5.3.1 固定。
+  Info.plist に `NSUserTrackingUsageDescription` と Google 推奨 `SKAdNetworkItems` 50件。
+- **CSVエクスポートが無反応だった不具合を修正**：iOS 26 から iPhone でも共有シートがポップオーバーに
+  なり、share_plus 10.x は `sharePositionOrigin` が無いと例外を返してシートを出さない。旧コードは
+  位置を渡さず例外も捕まえていなかった（iPhone 17 / iOS 26.3 シミュレーターで再現・修正を確認）。
+  アプリ内の共有4か所すべてに `shareOriginOf(context)` を適用（CSV／テンプレート／シェア／ご意見）。
+- **プリセットアイコン56種を刷新**：線画スケッチ風 →「ぷっくりフラット」（平らな面＋一段濃い厚み＋白いつや）。
+  サービス対応・色・ファイル名・ロゴ非使用の方針は不変なので、保存済みのアイコン設定はそのまま新しい絵になる。
+
+**ストア側の準備（2026-11-29 完了）**：app-ads.txt 公開（`murakami-kaito-dev.github.io`）／
+AdMob の GDPR 同意メッセージ公開／プライバシーポリシーに AdMob を追記／ASC「App のプライバシー」を広告込みに更新・公開／
+マーケティング URL を設定（app-ads.txt の検出に必要。公開後に App Store ページへ反映）。
+
+**配信**: TestFlight（アップロード結果はこの記録の後に追記）
+**状態**: アップロード作業中
+
 ## 2.3.1 (build 23) — 2026-11-19 · TestFlight のみ（期限切れの差し替え）
 
 公開中の 2.3.0 と**同じコード**。TestFlight のビルドが 90 日で期限切れになったため上げ直し。
