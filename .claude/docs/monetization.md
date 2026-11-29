@@ -75,7 +75,7 @@
 - [ ] ASC のマーケティング URL が**空**（2026-11-29 確認）。app-ads.txt の検出に必須 → 2.4.0 申請時に `https://murakami-kaito-dev.github.io/submana-legal/` を設定
 - [x] app-ads.txt を `https://murakami-kaito-dev.github.io/app-ads.txt` に公開（2026-11-29。リポジトリ `murakami-kaito-dev.github.io`＝GitHub Pages のユーザーサイト。スキマブロックと共通の1行）
 - [ ] ASC「App のプライバシー」を広告込みの申告に更新（広告入りバージョンの提出時に公開）
-- [ ] プライバシーポリシー（submana-legal）に AdMob 利用を追記
+- [x] プライバシーポリシー（submana-legal `privacy.html`）に AdMob 利用を追記し公開（2026-11-29）
 
 ## テスト
 `test/monetization_test.dart`（新規=無料/購入で付与とプラン記録）、`test/logic_test.dart`（無料枠ゲート）。
