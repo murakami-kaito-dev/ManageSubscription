@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -39,9 +41,17 @@ Future<void> showQuickAddSheet(BuildContext context) {
 class _QuickAddSheet extends ConsumerWidget {
   const _QuickAddSheet();
 
+  /// [SoftButton] の既定の高さ。
+  static const double _manualButtonHeight = 56;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final catalog = ref.watch(catalogServiceProvider).catalog;
+    // 浮かせた「手入力する」の下端位置。以前の位置（画面高×0.16−40）から
+    // ボタン1個分（[_manualButtonHeight]）下げた。小さい画面でも下に貼り付かないよう下限つき。
+    final manualBottom = math.max(
+        AppSpacing.md,
+        MediaQuery.sizeOf(context).height * 0.16 - 40 - _manualButtonHeight);
 
     return SafeArea(
       child: SizedBox(
@@ -66,8 +76,10 @@ class _QuickAddSheet extends ConsumerWidget {
                 const Gap(AppSpacing.md),
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.md),
+                    // 下端に「ボタンの上端＋余白」ぶんの空きを足し、最後の行
+                    // （固定費）までボタンに重ならない位置へスクロールできるようにする。
+                    padding: EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg,
+                        manualBottom + _manualButtonHeight + AppSpacing.xl),
                     children: [
                       _tileGrid([
                         for (final s in catalog.services)
@@ -101,12 +113,11 @@ class _QuickAddSheet extends ConsumerWidget {
               ],
             ),
             // 浮かせた手入力ボタン（ホバー様）。大きさ・形は従来どおりの全幅
-            // SoftButton のまま、位置だけ上方に浮かせる。基準からアイコン半個分
-            // （約26px）下げた高さに固定する。
+            // SoftButton のまま、位置だけ浮かせる（[manualBottom]）。
             Positioned(
               left: AppSpacing.lg,
               right: AppSpacing.lg,
-              bottom: MediaQuery.sizeOf(context).height * 0.16 - 40,
+              bottom: manualBottom,
               child: SoftButton(
                 label: '手入力する（一覧にないサブスクなど）',
                 icon: Icons.edit_rounded,

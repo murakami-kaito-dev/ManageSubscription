@@ -103,11 +103,13 @@ class HomeScreen extends ConsumerWidget {
             else
               SoftHeader(
                 title: 'サブスクリプション',
-                // Menu (three dots) on the LEFT, settings gear on the RIGHT.
-                leading: SoftIconButton(
-                  icon: Icons.more_horiz_rounded,
-                  onTap: () => showSubscriptionSettingsSheet(context),
-                ),
+                // Menu (three dots) just left of the settings gear (Home only).
+                actions: [
+                  SoftIconButton(
+                    icon: Icons.more_horiz_rounded,
+                    onTap: () => showSubscriptionSettingsSheet(context),
+                  ),
+                ],
                 onSettings: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     fullscreenDialog: true,
