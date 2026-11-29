@@ -8,7 +8,7 @@
 
 ---
 
-## 2.4.0 (build 25) — 2026-11-29 · TestFlight（build 24 の UI 修正版）
+## 2.4.0 (build 25) — 2026-11-29 · TestFlight（build 24 の UI 修正版・アップロード完了）
 
 build 24 を実機で見て出た2点の UI 修正。バージョンは未提出の 2.4.0 のまま、ビルド番号だけ上げた。
 
@@ -18,8 +18,10 @@ build 24 を実機で見て出た2点の UI 修正。バージョンは未提出
 - **かんたん追加シート**：「手入力する」をボタン1個分（56pt）下げた。一覧の下端に余白を足し、
   最後の行（固定費）がボタンに隠れない位置までスクロールできるようにした。
 
-**配信**: （アップロード後に追記）
-**状態**: アップロード作業中
+**配信**: App Store Connect へアップロード成功（2026-11-29、`UPLOAD SUCCEEDED`、
+Delivery UUID `f0a77c65-aa37-44ee-996f-dbbc0f70ed9c`）。警告は build 24 と同じ SDK 90725 のみ。
+**状態**: TestFlight アップロード済み（Apple の処理待ち）。App Store には未提出。
+analyze 0 issues / 変更部分のテスト4件グリーン（quick_add_sheet_test・soft_header_test）。
 
 ## 2.4.0 (build 24) — 2026-11-29 · TestFlight（アップロード完了）
 
