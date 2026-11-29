@@ -8,7 +8,7 @@
 
 ---
 
-## 2.4.0 (build 26) — 2026-11-29 · TestFlight（ヘッダーのカプセル化）
+## 2.4.0 (build 26) — 2026-11-29 · TestFlight（ヘッダーのカプセル化・アップロード完了）
 
 build 25 のヘッダーを見て、2つのアイコンを**1つのトラック型カプセル**（`SoftIconPill`）にまとめた。
 円2つ（96pt）より狭い 80pt になり、タイトルを画面中央に戻せる余地ができた。
@@ -19,8 +19,10 @@ build 25 のヘッダーを見て、2つのアイコンを**1つのトラック�
   歯車だけの他タブは従来どおり画面中央のまま
 - `actions` は使わず `trailing` にカプセルを渡す形にした（build 25 で入れた `actions` は削除）
 
-**配信**: （アップロード後に追記）
-**状態**: アップロード作業中
+**配信**: App Store Connect へアップロード成功（2026-11-29、`UPLOAD SUCCEEDED`、
+Delivery UUID `934f1e0c-468f-4d32-89a9-ad2804ed6f32`）。警告は build 24 と同じ SDK 90725 のみ。
+**状態**: TestFlight アップロード済み（Apple の処理待ち）。App Store には未提出。
+analyze 0 issues / 変更部分のテスト8件グリーン（soft_header_test・quick_add_sheet_test）。
 
 ## 2.4.0 (build 25) — 2026-11-29 · TestFlight（build 24 の UI 修正版・アップロード完了）
 
