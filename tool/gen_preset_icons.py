@@ -1,429 +1,659 @@
 #!/usr/bin/env python3
-"""プリセットアイコン（スケッチ風SVG）ジェネレータ.
+"""プリセットアイコン（ぷっくりフラットSVG）ジェネレータ.
 
-「解約方法」タブ収録の48サービス分のアイコンを assets/preset_icons/ に生成する。
+「解約方法」タブ収録サービス＋固定費（クイック追加）のアイコンを assets/preset_icons/ に生成する。
 方針（.claude/docs/feature-cancellation-guide.md / 開発者承認済みの対応表に従う）:
-  - ブランド近似色1色の角丸タイル ＋ 白（明るいタイルは炭色）の手描き風ストローク
+  - ブランド近似色1色の角丸タイル（下に一段濃い厚み＋上につや）
+  - 中身は ShipIt English のコース絵と同じ絵柄：平らな面で塗り、下に一段濃い色の厚み、白いつや
+    （2026-11-29 に線画スケッチ風から刷新。開発者承認済み）
   - ロゴ・マスコット・トレードドレスの形状は一切使わない（内容モチーフのみ）
+  - flutter_svg で確実に描けるよう、clipPath・グラデーション・点線は使わない
 実行: python3 tool/gen_preset_icons.py
 """
+import math
 import os
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'preset_icons')
 
-# ── 手描き風の共通スタイル ──────────────────────────────────────────────
-# viewBox 120x120 / タイル角丸28 / ストロークは丸端・丸継ぎで「描いた」感を出す。
-# 各モチーフはわずかに回転させ、直線も微妙に曲げてスケッチらしさを出す。
+# ── 色（上面 / 厚み）。ShipIt English の CourseIcon と同じ系統 ───────────────
+PAPER, PAPER_D = '#FFFFFF', '#DCD5C6'
+CREAM, CREAM_D = '#FFF1C9', '#E8C77A'
+INK, INK_D = '#2B3138', '#0D1117'
+YEL, YEL_D = '#FFD21E', '#E0A800'
+RED, RED_D = '#FF5A5F', '#D93B45'
+BLU, BLU_D = '#4A9BF5', '#2F78D0'
+SKY = '#8FD0FF'
+GRN, GRN_D = '#3FC98A', '#27A56C'
+ORG, ORG_D = '#FF8A1F', '#E4680A'
+GRY, GRY_D = '#9AA3AE', '#6B7480'
+LGRY = '#E3E7EC'
+BRN, BRN_D = '#B07A45', '#8C5A2B'
+CARD, CARD_D = '#E9B06F', '#B97C3C'   # 段ボール
+PINK, PINK_D = '#FFB3CF', '#E07FA6'
+MINT = '#7CF0C8'
 
-def luminance(hexcolor):
-    r = int(hexcolor[1:3], 16) / 255
-    g = int(hexcolor[3:5], 16) / 255
-    b = int(hexcolor[5:7], 16) / 255
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+def shade(hexcolor, k):
+    r, g, b = (int(hexcolor[i:i + 2], 16) for i in (1, 3, 5))
+    return '#%02X%02X%02X' % tuple(max(0, min(255, int(c * k))) for c in (r, g, b))
 
 
-def icon(bg, body, rot=0.0, stroke=None):
-    ink = stroke or ('#3B3A36' if luminance(bg) > 0.63 else '#FFFFFF')
+def edged(shapes, top, edge, d=4):
+    """shapes（fill 指定なしの要素）を、d だけ下にずらした厚み色 → 上面色 の順に描く。"""
+    return (f'<g fill="{edge}" transform="translate(0 {d})">{shapes}</g>'
+            f'<g fill="{top}">{shapes}</g>')
+
+
+def edged_stroke(path, top, edge, w, d=4):
+    base = f'fill="none" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"'
+    return (f'<path d="{path}" {base} stroke="{edge}" transform="translate(0 {d})"/>'
+            f'<path d="{path}" {base} stroke="{top}"/>')
+
+
+def stroke(path, color, w, op=1):
+    return (f'<path d="{path}" fill="none" stroke="{color}" stroke-width="{w}" '
+            f'stroke-linecap="round" stroke-linejoin="round" opacity="{op}"/>')
+
+
+def gloss(x, y, w, h=4, op=.45):
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{h / 2}" fill="#FFFFFF" opacity="{op}"/>'
+
+
+def poly(cx, cy, r, n, rot=-90, inner=None):
+    """正多角形（inner を渡すと星形）の path d。"""
+    pts = []
+    k = 2 * n if inner else n
+    for i in range(k):
+        rr = (inner if (inner and i % 2) else r)
+        a = math.radians(rot + 360 * i / k)
+        pts.append(f'{cx + rr * math.cos(a):.1f} {cy + rr * math.sin(a):.1f}')
+    return 'M' + ' L'.join(pts) + ' Z'
+
+
+def tile(bg, body):
+    # タイル自体にも下側の厚みと上のつやを付け、アイコン全体を「ぷっくり」させる
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">'
-        f'<rect x="2" y="2" width="116" height="116" rx="28" fill="{bg}"/>'
-        f'<g transform="rotate({rot} 60 62)" fill="none" stroke="{ink}" '
-        'stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round">'
-        f'{body}</g></svg>'
+        f'<rect x="2" y="2" width="116" height="116" rx="28" fill="{shade(bg, .78)}"/>'
+        f'<rect x="2" y="2" width="116" height="110" rx="28" fill="{bg}"/>'
+        '<rect x="22" y="9" width="60" height="5" rx="2.5" fill="#FFFFFF" opacity=".22"/>'
+        f'{body}</svg>'
     )
 
 
-# ── モチーフ（手描き風: 直線の代わりに緩いカーブを使う） ──────────────────
+# ── モチーフ ───────────────────────────────────────────────────────────────
 M = {}
 
 M['smartphone'] = (
-    '<rect x="42" y="28" width="36" height="66" rx="9"/>'
-    '<path d="M54 36 q6 1.5 12 0"/>'
-    '<path d="M56 84 q4 1 8 0"/>'
+    edged('<rect x="40" y="22" width="40" height="74" rx="10"/>', INK, INK_D)
+    + f'<rect x="45" y="30" width="30" height="54" rx="4" fill="{SKY}"/>'
+    + f'<rect x="49" y="36" width="9" height="9" rx="2.5" fill="{YEL}"/>'
+    + f'<rect x="62" y="36" width="9" height="9" rx="2.5" fill="{RED}"/>'
+    + f'<rect x="49" y="49" width="9" height="9" rx="2.5" fill="{GRN}"/>'
+    + f'<rect x="62" y="49" width="9" height="9" rx="2.5" fill="{ORG}"/>'
+    + f'<rect x="54" y="88" width="12" height="3" rx="1.5" fill="{GRY}"/>'
+    + gloss(46, 25, 10, 2.5, .35)
 )
 
 M['popcorn'] = (
-    '<path d="M38 58 q22 -6 44 0 l-6 34 q-16 4 -32 0 z"/>'
-    '<path d="M50 60 q1 16 2 30"/><path d="M68 60 q-1 16 -2 30"/>'
-    '<circle cx="46" cy="48" r="8"/><circle cx="60" cy="42" r="9"/>'
-    '<circle cx="74" cy="49" r="8"/>'
+    edged('<circle cx="45" cy="50" r="11"/><circle cx="60" cy="42" r="12"/>'
+          '<circle cx="75" cy="50" r="11"/><circle cx="52" cy="56" r="9"/>'
+          '<circle cx="68" cy="56" r="9"/>', CREAM, CREAM_D, 3)
+    + edged('<path d="M36 60 H84 L77 98 Q60 102 43 98 Z"/>', PAPER, PAPER_D)
+    + f'<path d="M48 60 H56 L55 100 H50 Z M64 60 H72 L70 100 H65 Z" fill="{RED}"/>'
+    + edged('<rect x="32" y="56" width="56" height="10" rx="5"/>', PAPER, PAPER_D, 3)
+    + gloss(53, 35, 9)
 )
 
 M['box'] = (
-    '<path d="M34 48 q26 -5 52 0 l-2 38 q-24 5 -48 0 z"/>'
-    '<path d="M34 48 l12 -14 q14 -3 28 0 l12 14"/>'
-    '<path d="M60 50 q1 18 0 36"/>'
+    edged('<rect x="30" y="50" width="60" height="44" rx="4"/>', CARD, CARD_D)
+    + edged('<rect x="26" y="40" width="68" height="14" rx="4"/>', '#F3C68E', CARD_D, 3)
+    + '<rect x="55" y="40" width="10" height="54" fill="#F8E3B8"/>'
+    + f'<rect x="36" y="72" width="16" height="12" rx="2" fill="{PAPER}"/>'
+    + f'<rect x="39" y="76" width="10" height="2" rx="1" fill="{GRY}"/>'
+    + gloss(30, 43, 20, 3.5, .5)
 )
 
 M['shootingstar'] = (
-    '<path d="M70 40 l5 11 12 1 -9 8 3 12 -11 -6 -11 6 3 -12 -9 -8 12 -1 z"/>'
-    '<path d="M46 44 q-9 3 -17 8"/><path d="M48 60 q-11 4 -20 10"/>'
-    '<path d="M52 74 q-8 4 -14 9"/>'
+    stroke('M56 66 L28 92', CREAM, 8, .9)
+    + stroke('M50 56 L26 70', CREAM, 6, .55)
+    + stroke('M66 76 L50 96', CREAM, 6, .55)
+    + edged(f'<path d="{poly(72, 50, 24, 5, inner=11)}" stroke-width="6" '
+            'stroke-linejoin="round"/>', YEL, YEL_D)
+            .replace(f'fill="{YEL_D}"', f'fill="{YEL_D}" stroke="{YEL_D}"')
+            .replace(f'fill="{YEL}"', f'fill="{YEL}" stroke="{YEL}"')
+    + gloss(64, 36, 7, 3.5, .6)
+    + f'<path d="{poly(34, 36, 6, 4, rot=0, inner=2)}" fill="{PAPER}"/>'
 )
 
 M['clapperboard'] = (
-    '<rect x="34" y="56" width="52" height="34" rx="5"/>'
-    '<path d="M33 52 l53 -9 -3 -12 -52 9 z"/>'
-    '<path d="M43 49 l7 -12"/><path d="M58 46 l7 -12"/><path d="M73 44 l7 -12"/>'
+    edged('<rect x="28" y="54" width="64" height="40" rx="6"/>', PAPER, PAPER_D)
+    + f'<rect x="36" y="66" width="48" height="4" rx="2" fill="{GRY}"/>'
+    + f'<rect x="36" y="76" width="30" height="4" rx="2" fill="{GRY}"/>'
+    + '<g transform="rotate(-14 28 50)">'
+    + edged('<rect x="28" y="36" width="64" height="14" rx="4"/>', YEL, YEL_D, 3)
+    + f'<path d="M40 36 h9 l-7 14 h-9 z M58 36 h9 l-7 14 h-9 z M76 36 h9 l-7 14 h-9 z" fill="{INK}"/>'
+    + '</g>'
+    + f'<circle cx="31" cy="52" r="3.5" fill="{GRY}"/>'
 )
 
 M['soccer'] = (
-    '<circle cx="60" cy="62" r="28"/>'
-    '<path d="M60 50 l10 7 -4 12 -12 0 -4 -12 z"/>'
-    '<path d="M60 50 l0 -15"/><path d="M70 57 l13 -5"/><path d="M66 69 l9 11"/>'
-    '<path d="M54 69 l-9 11"/><path d="M50 57 l-13 -5"/>'
+    edged('<circle cx="60" cy="62" r="31"/>', PAPER, PAPER_D, 5)
+    + ''.join(stroke(f'M{60 + 9 * math.cos(math.radians(-90 + 72 * i)):.1f} '
+                     f'{62 + 9 * math.sin(math.radians(-90 + 72 * i)):.1f} '
+                     f'L{60 + 22 * math.cos(math.radians(-90 + 72 * i)):.1f} '
+                     f'{62 + 22 * math.sin(math.radians(-90 + 72 * i)):.1f}', GRY, 3)
+              for i in range(5))
+    + f'<path d="{poly(60, 62, 11, 5)}" fill="{INK}"/>'
+    + ''.join(f'<path d="{poly(60 + 24 * math.cos(math.radians(-90 + 72 * i)), 62 + 24 * math.sin(math.radians(-90 + 72 * i)), 6.5, 5, rot=-90 + 72 * i + 36)}" fill="{INK}"/>'
+              for i in range(5))
+    + gloss(44, 38, 12, 4, .0)
 )
 
 M['tv'] = (
-    '<rect x="32" y="42" width="56" height="40" rx="8"/>'
-    '<path d="M48 30 l12 11 12 -12"/>'
-    '<path d="M46 92 q14 3 28 0"/>'
+    stroke('M52 40 L42 26', INK, 4) + stroke('M68 40 L78 26', INK, 4)
+    + f'<circle cx="42" cy="26" r="4" fill="{RED}"/><circle cx="78" cy="26" r="4" fill="{RED}"/>'
+    + edged('<rect x="38" y="86" width="9" height="8" rx="3"/><rect x="73" y="86" width="9" height="8" rx="3"/>', INK, INK_D, 2)
+    + edged('<rect x="24" y="38" width="72" height="50" rx="12"/>', INK, INK_D)
+    + f'<rect x="31" y="45" width="50" height="36" rx="7" fill="{SKY}"/>'
+    + f'<circle cx="88" cy="52" r="3.5" fill="{YEL}"/><circle cx="88" cy="62" r="3.5" fill="{GRY}"/>'
+    + '<path d="M36 52 l12 -4" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity=".7"/>'
 )
 
 M['remote'] = (
-    '<rect x="46" y="28" width="28" height="66" rx="10"/>'
-    '<circle cx="60" cy="48" r="8"/>'
-    '<path d="M54 68 l0.5 0"/><path d="M66 68 l0.5 0"/>'
-    '<path d="M54 80 l0.5 0"/><path d="M66 80 l0.5 0"/>'
+    edged('<rect x="42" y="20" width="36" height="80" rx="16"/>', INK, INK_D)
+    + f'<circle cx="60" cy="34" r="5.5" fill="{RED}"/>'
+    + f'<circle cx="60" cy="56" r="12" fill="{GRY}"/><circle cx="60" cy="56" r="5" fill="{INK}"/>'
+    + ''.join(f'<circle cx="{x}" cy="{y}" r="3.8" fill="{c}"/>'
+              for x, y, c in [(51, 76, LGRY), (60, 76, LGRY), (69, 76, LGRY),
+                              (51, 86, LGRY), (60, 86, YEL), (69, 86, LGRY)])
+    + gloss(48, 24, 10, 3, .3)
 )
 
 M['sparkle'] = (
-    '<path d="M56 30 q3 14 6 18 q4 4 18 8 q-14 4 -18 8 q-3 4 -6 18 q-3 -14 -7 -18 q-4 -4 -17 -8 q13 -4 17 -8 q4 -4 7 -18 z"/>'
-    '<path d="M84 70 q1.5 6 3 8 q2 2 8 4 q-6 2 -8 4 q-1.5 2 -3 8 q-1.5 -6 -3 -8 q-2 -2 -8 -4 q6 -2 8 -4 q1.5 -2 3 -8 z"/>'
+    edged('<path d="M58 22 Q62 50 88 56 Q62 62 58 92 Q54 62 28 56 Q54 50 58 22 Z"/>', CREAM, CREAM_D)
+    + edged('<path d="M86 72 Q87.5 82 96 84 Q87.5 86 86 96 Q84.5 86 76 84 Q84.5 82 86 72 Z"/>', YEL, YEL_D, 2)
+    + edged('<path d="M32 22 Q33 29 39 30 Q33 31 32 38 Q31 31 25 30 Q31 29 32 22 Z"/>', YEL, YEL_D, 2)
+    + gloss(54, 40, 4, 10, .7)
 )
 
 M['projector'] = (
-    '<rect x="30" y="52" width="60" height="30" rx="9"/>'
-    '<circle cx="72" cy="67" r="9"/><circle cx="45" cy="44" r="9"/>'
-    '<path d="M90 60 l16 -7"/><path d="M90 74 l16 7"/>'
+    '<path d="M76 58 L98 46 L98 88 L76 76 Z" fill="#FFF3A6" opacity=".6"/>'
+    + edged('<circle cx="38" cy="40" r="11"/><circle cx="62" cy="38" r="11"/>', GRY, GRY_D, 3)
+    + f'<circle cx="38" cy="40" r="3.5" fill="{INK}"/><circle cx="62" cy="38" r="3.5" fill="{INK}"/>'
+    + edged('<rect x="34" y="84" width="7" height="10" rx="3"/><rect x="64" y="84" width="7" height="10" rx="3"/>', INK, INK_D, 2)
+    + edged('<rect x="24" y="52" width="54" height="34" rx="9"/>', PAPER, PAPER_D)
+    + f'<circle cx="64" cy="69" r="12" fill="{INK}"/><circle cx="64" cy="69" r="6" fill="{SKY}"/>'
+    + f'<circle cx="36" cy="64" r="3.5" fill="{RED}"/>'
+    + f'<rect x="32" y="74" width="16" height="4" rx="2" fill="{LGRY}"/>'
 )
 
 M['monitor'] = (
-    '<rect x="30" y="34" width="60" height="42" rx="7"/>'
-    '<path d="M60 78 q1 6 0 10"/><path d="M46 92 q14 -3 28 0"/>'
+    edged('<rect x="55" y="80" width="10" height="12"/>', GRY, GRY_D, 0)
+    + edged('<rect x="40" y="90" width="40" height="7" rx="3.5"/>', GRY, GRY_D, 3)
+    + edged('<rect x="22" y="28" width="76" height="54" rx="9"/>', INK, INK_D)
+    + f'<rect x="28" y="34" width="64" height="42" rx="5" fill="{SKY}"/>'
+    + edged('<path d="M54 45 L72 55 L54 65 Z" stroke-width="5" stroke-linejoin="round"/>', PAPER, PAPER_D, 2)
+            .replace(f'fill="{PAPER}"', f'fill="{PAPER}" stroke="{PAPER}"')
+            .replace(f'fill="{PAPER_D}"', f'fill="{PAPER_D}" stroke="{PAPER_D}"')
+    + '<path d="M33 40 l14 -0" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity=".7"/>'
 )
 
 M['reel'] = (
-    '<circle cx="60" cy="58" r="26"/><circle cx="60" cy="58" r="4"/>'
-    '<circle cx="60" cy="42" r="5"/><circle cx="76" cy="58" r="5"/>'
-    '<circle cx="60" cy="74" r="5"/><circle cx="44" cy="58" r="5"/>'
-    '<path d="M82 78 q12 8 8 14 l-14 -6"/>'
+    edged_stroke('M74 84 Q86 96 100 92', INK, INK_D, 10, 3)
+    + edged('<circle cx="54" cy="58" r="30"/>', LGRY, GRY)
+    + ''.join(f'<circle cx="{54 + 16 * math.cos(math.radians(-90 + 72 * i)):.1f}" '
+              f'cy="{58 + 16 * math.sin(math.radians(-90 + 72 * i)):.1f}" r="7" fill="{INK}"/>'
+              for i in range(5))
+    + f'<circle cx="54" cy="58" r="4" fill="{GRY_D}"/>'
+    + gloss(36, 36, 12, 3.5, .8)
 )
 
 M['parabola'] = (
-    '<path d="M36 40 q-4 30 22 42 q26 -8 24 -40 q-24 -14 -46 -2 z" transform="rotate(-8 60 60)"/>'
-    '<path d="M58 62 l14 26"/><path d="M60 88 q12 2 22 0"/>'
-    '<path d="M88 34 q6 6 7 14"/><path d="M96 26 q9 9 10 20"/>'
+    edged('<rect x="47" y="76" width="8" height="16"/>', GRY, GRY_D, 0)
+    + edged('<rect x="34" y="90" width="34" height="7" rx="3.5"/>', GRY, GRY_D, 3)
+    + edged('<path d="M30 36 A38 38 0 0 0 84 90 Z"/>', PAPER, PAPER_D)
+    + stroke('M50 72 L72 50', GRY_D, 4)
+    + f'<circle cx="74" cy="48" r="6" fill="{RED}"/>'
+    + stroke('M84 32 Q92 36 94 46', YEL, 4.5)
+    + stroke('M88 22 Q102 28 104 44', YEL, 4.5, .7)
 )
 
 M['satellite'] = (
-    '<rect x="48" y="48" width="24" height="26" rx="5"/>'
-    '<path d="M30 44 l14 12 -8 10 -14 -12 z"/>'
-    '<path d="M76 62 l14 12 8 -10 -14 -12 z"/>'
-    '<path d="M60 48 l6 -12"/><circle cx="68" cy="32" r="3.5"/>'
+    '<g transform="rotate(-28 60 60)">'
+    + edged('<rect x="16" y="50" width="28" height="20" rx="3"/><rect x="76" y="50" width="28" height="20" rx="3"/>',
+            '#2C55B8', '#17337A', 3)
+    + stroke('M30 50 V70 M16 60 H44 M90 50 V70 M76 60 H104', '#8DB6FF', 2)
+    + f'<rect x="42" y="57" width="36" height="6" fill="{GRY}"/>'
+    + edged('<rect x="48" y="44" width="24" height="32" rx="5"/>', YEL, YEL_D)
+    + f'<rect x="54" y="52" width="12" height="4" rx="2" fill="{YEL_D}"/>'
+    + edged('<circle cx="60" cy="36" r="6"/>', PAPER, PAPER_D, 2)
+    + gloss(51, 47, 8, 3, .6)
+    + '</g>'
 )
 
 M['ticket'] = (
-    '<path d="M30 46 q30 -5 60 0 l0 12 q-7 2 -7 8 t7 8 l0 14 q-30 5 -60 0 l0 -14 q7 -2 7 -8 t-7 -8 z"/>'
-    '<path d="M60 48 l0 4 M60 58 l0 5 M60 69 l0 5 M60 80 l0 4" stroke-dasharray="1 7"/>'
+    '<g transform="rotate(-8 60 60)">'
+    + edged('<path d="M24 40 H96 V54 A6 6 0 0 0 96 66 V80 H24 V66 A6 6 0 0 0 24 54 Z"/>', YEL, YEL_D)
+    + ''.join(f'<circle cx="76" cy="{y}" r="2" fill="{YEL_D}"/>' for y in (46, 54, 62, 70, 76))
+    + f'<path d="{poly(48, 60, 11, 5, inner=5)}" fill="{RED}"/>'
+    + f'<rect x="82" y="52" width="6" height="16" rx="3" fill="{ORG}"/>'
+    + gloss(30, 44, 22, 3.5, .55)
+    + '</g>'
 )
 
 M['bubble'] = (
-    '<path d="M32 40 q28 -8 56 0 q4 14 0 28 q-18 5 -36 3 l-14 12 2 -14 q-8 -1 -8 -1 q-4 -14 0 -28 z"/>'
-    '<path d="M44 52 q13 -2 26 0"/><path d="M44 62 q9 -1 18 0"/>'
+    edged('<rect x="24" y="30" width="72" height="50" rx="18"/><path d="M42 76 L34 96 L60 78 Z"/>', PAPER, PAPER_D)
+    + f'<circle cx="44" cy="55" r="5.5" fill="{INK}"/><circle cx="60" cy="55" r="5.5" fill="{INK}"/>'
+    + f'<circle cx="76" cy="55" r="5.5" fill="{INK}"/>'
 )
 
 M['headphones'] = (
-    '<path d="M34 70 q-3 -34 26 -36 q29 2 26 36"/>'
-    '<rect x="30" y="66" width="14" height="24" rx="6"/>'
-    '<rect x="76" y="66" width="14" height="24" rx="6"/>'
+    edged_stroke('M33 70 Q33 32 60 32 Q87 32 87 70', PAPER, PAPER_D, 9)
+    + edged('<rect x="25" y="62" width="20" height="32" rx="9"/>'
+            '<rect x="75" y="62" width="20" height="32" rx="9"/>', INK, INK_D)
+    + f'<rect x="39" y="66" width="8" height="24" rx="4" fill="{GRY}"/>'
+    + f'<rect x="73" y="66" width="8" height="24" rx="4" fill="{GRY}"/>'
+    + gloss(29, 66, 8, 3, .35) + gloss(79, 66, 8, 3, .35)
 )
 
 M['note'] = (
-    '<path d="M50 84 q0 8 -9 8 t-9 -8 q0 -7 9 -7 q6 0 9 3 l0 -44 q17 -3 34 -6 l0 42 q0 8 -9 8 t-9 -8 q0 -7 9 -7 q6 0 9 3"/>'
-    '<path d="M50 48 q17 -4 34 -7"/>'
+    edged('<path d="M48 36 L88 26 V38 L48 48 Z"/>'
+          '<rect x="46" y="38" width="7" height="50" rx="3"/>'
+          '<rect x="82" y="30" width="7" height="48" rx="3"/>', PAPER, PAPER_D)
+    + edged('<ellipse cx="41" cy="88" rx="13" ry="10" transform="rotate(-18 41 88)"/>'
+            '<ellipse cx="77" cy="80" rx="13" ry="10" transform="rotate(-18 77 80)"/>', PAPER, PAPER_D)
 )
 
-M['equalizer'] = (
-    '<path d="M40 88 l0 -22"/><path d="M54 88 l0 -44"/>'
-    '<path d="M68 88 l0 -30"/><path d="M82 88 l0 -54"/>'
-)
+M['equalizer'] = edged(
+    ''.join(f'<rect x="{x}" y="{94 - h}" width="11" height="{h}" rx="5.5"/>'
+            for x, h in [(26, 30), (40, 50), (54, 66), (68, 44), (82, 26)]),
+    PAPER, '#2A8E99') + gloss(56, 32, 4, 14, .0)
 
 M['crown'] = (
-    '<path d="M34 76 l-3 -30 14 11 15 -20 15 20 14 -11 -3 30 q-26 5 -52 0 z"/>'
-    '<path d="M38 86 q22 4 44 0"/>'
+    edged('<path d="M28 46 L44 64 L60 36 L76 64 L92 46 L85 84 H35 Z" stroke-width="5" stroke-linejoin="round"/>',
+          YEL, YEL_D)
+    .replace(f'fill="{YEL_D}"', f'fill="{YEL_D}" stroke="{YEL_D}"')
+    .replace(f'fill="{YEL}"', f'fill="{YEL}" stroke="{YEL}"')
+    + edged('<rect x="33" y="80" width="54" height="13" rx="4"/>', YEL, YEL_D, 3)
+    + edged('<circle cx="28" cy="45" r="6"/><circle cx="60" cy="34" r="6"/><circle cx="92" cy="45" r="6"/>', YEL, YEL_D, 2)
+    + f'<circle cx="46" cy="86.5" r="4" fill="{BLU}"/><circle cx="60" cy="86.5" r="4" fill="{RED}"/>'
+    + f'<circle cx="74" cy="86.5" r="4" fill="{GRN}"/>'
+    + gloss(42, 64, 4, 12, .5)
 )
 
 M['microphone'] = (
-    '<rect x="49" y="26" width="22" height="38" rx="11"/>'
-    '<path d="M38 56 q0 20 22 20 t22 -20"/>'
-    '<path d="M60 78 l0 14"/><path d="M48 94 q12 -3 24 0"/>'
+    edged_stroke('M38 56 Q38 80 60 80 Q82 80 82 56', PAPER, PAPER_D, 6, 3)
+    + edged('<rect x="57" y="80" width="6" height="10"/>', PAPER, PAPER_D, 0)
+    + edged('<rect x="42" y="89" width="36" height="8" rx="4"/>', PAPER, PAPER_D, 3)
+    + edged('<rect x="46" y="22" width="28" height="46" rx="14"/>', GRY, GRY_D)
+    + stroke('M50 34 H70 M50 42 H70 M50 50 H70', '#C9D0D8', 3)
+    + gloss(50, 26, 4, 12, .5)
 )
 
 M['robot'] = (
-    '<rect x="36" y="42" width="48" height="40" rx="10"/>'
-    '<circle cx="50" cy="58" r="3"/><circle cx="70" cy="58" r="3"/>'
-    '<path d="M50 70 q10 5 20 0"/>'
-    '<path d="M60 42 l0 -10"/><circle cx="60" cy="28" r="3.5"/>'
-    '<path d="M30 56 l0 12"/><path d="M90 56 l0 12"/>'
+    edged('<rect x="57" y="24" width="6" height="16" rx="3"/>', PAPER, PAPER_D, 3)
+    + edged('<circle cx="60" cy="24" r="7"/>', YEL, YEL_D, 3)
+    + edged('<rect x="22" y="56" width="10" height="22" rx="5"/>'
+            '<rect x="88" y="56" width="10" height="22" rx="5"/>', GRY, GRY_D, 3)
+    + edged('<rect x="30" y="38" width="60" height="54" rx="16"/>', PAPER, PAPER_D)
+    + f'<rect x="38" y="48" width="44" height="28" rx="10" fill="{INK}"/>'
+    + f'<circle cx="51" cy="62" r="5.5" fill="{MINT}"/><circle cx="69" cy="62" r="5.5" fill="{MINT}"/>'
+    + f'<path d="M52 84 q8 4 16 0" fill="none" stroke="{PAPER_D}" stroke-width="4" stroke-linecap="round"/>'
+    + gloss(58, 20, 4, 3, .6)
 )
 
 M['quill'] = (
-    '<path d="M82 30 q-26 8 -36 34 q-4 10 -6 24 q12 -2 22 -8 q24 -12 26 -44 q-3 -4 -6 -6 z"/>'
-    '<path d="M44 84 q16 -22 30 -36"/>'
-    '<path d="M34 94 q10 1 18 -2"/>'
+    edged('<path d="M88 22 Q60 26 46 56 Q38 74 38 86 Q52 82 64 70 Q86 48 88 22 Z"/>', PAPER, PAPER_D)
+    + stroke('M84 28 Q62 52 36 92', PAPER_D, 3.5)
+    + stroke('M66 44 L58 42 M58 58 L48 56 M72 52 L66 58', PAPER_D, 3)
+    + edged('<path d="M38 86 L30 98 L42 92 Z"/>', INK, INK_D, 2)
+    + f'<circle cx="27" cy="101" r="3" fill="{INK}"/>'
 )
 
 M['palette'] = (
-    '<path d="M60 30 q30 2 30 26 q0 10 -10 10 l-8 0 q-6 0 -6 7 q0 4 3 7 q3 4 -3 7 q-3 1 -6 1 q-30 -2 -30 -29 t30 -29 z"/>'
-    '<circle cx="48" cy="46" r="3"/><circle cx="64" cy="42" r="3"/>'
-    '<circle cx="44" cy="60" r="3"/>'
+    edged('<path d="M60 26 C86 26 100 44 98 62 C96 76 84 76 76 74 C68 72 64 78 68 86 '
+          'C72 94 64 98 56 98 C36 96 22 80 22 62 C22 40 38 26 60 26 Z"/>', PAPER, PAPER_D)
+    + ''.join(edged(f'<circle cx="{x}" cy="{y}" r="7"/>', c, cd, 2)
+              for x, y, c, cd in [(42, 48, RED, RED_D), (60, 40, YEL, YEL_D),
+                                  (78, 48, BLU, BLU_D), (38, 68, GRN, GRN_D)])
+    + edged_stroke('M70 92 L92 70', BRN, BRN_D, 6, 2)
+    + f'<path d="M66 96 L70 92 L74 96 Q70 100 66 96 Z" fill="{INK}"/>'
 )
 
 M['document'] = (
-    '<path d="M38 28 l30 0 14 14 0 50 q-22 4 -44 0 z"/>'
-    '<path d="M68 28 l0 14 14 0"/>'
-    '<path d="M46 56 q13 -1 27 0"/><path d="M46 66 q13 -1 27 0"/>'
-    '<path d="M46 76 q9 -1 18 0"/>'
+    edged('<path d="M34 22 H70 L88 40 V94 Q88 98 84 98 H38 Q34 98 34 94 Z"/>', PAPER, PAPER_D)
+    + f'<path d="M70 22 V36 Q70 40 74 40 H88 Z" fill="{PAPER_D}"/>'
+    + f'<rect x="42" y="34" width="20" height="6" rx="3" fill="{BLU}"/>'
+    + ''.join(f'<rect x="42" y="{y}" width="{w}" height="4" rx="2" fill="{GRY}"/>'
+              for y, w in [(52, 38), (62, 38), (72, 30), (82, 34)])
 )
 
 M['folder'] = (
-    '<path d="M32 40 l20 0 8 9 28 0 q4 20 0 39 q-28 4 -56 0 q-4 -24 0 -48 z"/>'
-    '<path d="M34 56 q26 -3 52 0"/>'
+    edged('<path d="M24 34 Q24 30 28 30 H50 L57 38 H92 Q96 38 96 42 V88 H24 Z"/>', '#F5B400', '#C98F00')
+    + f'<rect x="32" y="44" width="54" height="30" rx="3" fill="{PAPER}"/>'
+    + f'<rect x="38" y="50" width="26" height="4" rx="2" fill="{LGRY}"/>'
+    + edged('<path d="M24 54 H96 V88 Q96 94 90 94 H30 Q24 94 24 88 Z"/>', YEL, YEL_D)
+    + gloss(30, 58, 22, 3.5, .55)
 )
 
 M['cloud'] = (
-    '<path d="M42 82 q-14 0 -14 -13 q0 -11 11 -12 q2 -13 16 -13 q11 0 15 9 q14 -2 16 11 q1 13 -12 14 q-16 3 -32 4 z"/>'
+    edged('<circle cx="45" cy="68" r="15"/><circle cx="62" cy="56" r="20"/>'
+          '<circle cx="80" cy="69" r="14"/><rect x="34" y="66" width="56" height="20" rx="10"/>',
+          PAPER, PAPER_D, 5)
+    + stroke('M52 72 l8 -8 8 8 M60 64 v16', BLU, 5)
 )
 
 M['openbox'] = (
-    '<path d="M38 58 l44 0 -2 30 q-20 4 -40 0 z"/>'
-    '<path d="M38 58 l-10 -12 18 -6 12 12"/>'
-    '<path d="M82 58 l10 -12 -18 -6 -12 12"/>'
-    '<path d="M60 30 l0 -0.5"/>'
+    edged('<path d="M32 56 L20 44 L46 38 L52 54 Z"/>', '#F3C68E', CARD_D, 3)
+    + edged('<path d="M88 56 L100 44 L74 38 L68 54 Z"/>', '#F3C68E', CARD_D, 3)
+    + f'<rect x="34" y="48" width="52" height="10" fill="{BRN_D}"/>'
+    + edged('<rect x="44" y="34" width="18" height="22" rx="2"/>', PAPER, PAPER_D, 0)
+    + f'<rect x="48" y="40" width="10" height="3" rx="1.5" fill="{GRY}"/>'
+    + edged('<rect x="64" y="38" width="14" height="18" rx="2"/>', SKY, BLU, 0)
+    + edged('<rect x="32" y="54" width="56" height="40" rx="4"/>', CARD, CARD_D)
+    + gloss(38, 60, 18, 3.5, .45)
 )
 
 M['pencil_ruler'] = (
-    '<path d="M34 78 l40 -44 10 10 -40 44 -12 2 z"/>'
-    '<path d="M70 40 l8 8"/>'
-    '<path d="M44 92 q22 2 42 0"/><path d="M56 92 l0 -5 M68 92 l0 -5 M80 92 l0 -5"/>'
+    '<g transform="rotate(40 60 60)">'
+    + edged('<rect x="22" y="51" width="76" height="18" rx="3"/>', YEL, YEL_D, 3)
+    + ''.join(f'<rect x="{x}" y="51" width="3" height="{h}" rx="1.5" fill="{INK}"/>'
+              for x, h in [(30, 9), (39, 6), (48, 9), (57, 6), (66, 9), (75, 6), (84, 9)])
+    + '</g><g transform="rotate(-40 60 60)">'
+    + edged('<rect x="30" y="53" width="48" height="14" rx="2"/>', ORG, ORG_D, 3)
+    + edged('<rect x="20" y="53" width="12" height="14" rx="4"/>', PINK, PINK_D, 3)
+    + f'<rect x="30" y="53" width="6" height="14" fill="{GRY}"/>'
+    + edged('<path d="M78 53 L96 60 L78 67 Z"/>', CREAM, CREAM_D, 3)
+    + f'<path d="M90 57.7 L96 60 L90 62.3 Z" fill="{INK}"/>'
+    + gloss(38, 55, 34, 3, .5)
+    + '</g>'
 )
 
 M['notebook'] = (
-    '<rect x="40" y="28" width="44" height="64" rx="7"/>'
-    '<path d="M40 42 l-8 0 M40 58 l-8 0 M40 74 l-8 0"/>'
-    '<path d="M52 46 q11 -1 22 0"/><path d="M52 58 q11 -1 22 0"/>'
-    '<path d="M52 70 q8 -1 16 0"/>'
+    edged('<rect x="34" y="22" width="54" height="76" rx="7"/>', PAPER, PAPER_D)
+    + f'<rect x="44" y="22" width="3" height="76" fill="{RED}" opacity=".55"/>'
+    + ''.join(f'<rect x="52" y="{y}" width="28" height="4" rx="2" fill="{LGRY}"/>' for y in (40, 52, 64, 76))
+    + f'<path d="M72 22 V42 L77 37 L82 42 V22 Z" fill="{RED}"/>'
+    + ''.join(edged(f'<rect x="27" y="{y}" width="14" height="6" rx="3"/>', GRY, GRY_D, 2)
+              for y in (32, 46, 60, 74, 86))
 )
 
 M['code'] = (
-    '<path d="M42 42 q-12 9 -18 20 q6 11 18 20"/>'
-    '<path d="M78 42 q12 9 18 20 q-6 11 -18 20"/>'
-    '<path d="M66 36 q-7 24 -13 48"/>'
+    edged('<rect x="20" y="28" width="80" height="64" rx="11"/>', PAPER, PAPER_D)
+    + f'<path d="M20 39 Q20 28 31 28 H89 Q100 28 100 39 V42 H20 Z" fill="{LGRY}"/>'
+    + f'<circle cx="31" cy="35" r="3" fill="{RED}"/><circle cx="40" cy="35" r="3" fill="{YEL_D}"/>'
+    + f'<circle cx="49" cy="35" r="3" fill="{GRN}"/>'
+    + stroke('M46 56 L36 66 L46 76 M74 56 L84 66 L74 76', BLU, 6)
+    + stroke('M64 53 L56 79', ORG, 6)
 )
 
 M['gamepad'] = (
-    '<path d="M36 44 q24 -6 48 0 q10 3 10 22 q0 16 -10 16 q-6 0 -11 -8 q-13 -3 -26 0 q-5 8 -11 8 q-10 0 -10 -16 q0 -19 10 -22 z"/>'
-    '<path d="M46 56 l0 12 M40 62 l12 0"/>'
-    '<circle cx="76" cy="58" r="2.5"/><circle cx="84" cy="66" r="2.5"/>'
+    edged('<path d="M28 58 Q29 44 43 44 H77 Q91 44 92 58 L96 82 Q97 94 86 94 Q79 94 75 86 '
+          'L71 79 H49 L45 86 Q41 94 34 94 Q23 94 24 82 Z"/>', PAPER, PAPER_D)
+    + f'<rect x="35" y="59" width="17" height="6" rx="3" fill="{INK}"/>'
+    + f'<rect x="40.5" y="53.5" width="6" height="17" rx="3" fill="{INK}"/>'
+    + f'<circle cx="77" cy="55" r="4.5" fill="{BLU}"/><circle cx="85" cy="62" r="4.5" fill="{YEL_D}"/>'
+    + f'<circle cx="77" cy="69" r="4.5" fill="{GRN}"/><circle cx="69" cy="62" r="4.5" fill="{RED}"/>'
 )
 
 M['trophy'] = (
-    '<path d="M44 32 q16 -3 32 0 q1 20 -6 30 q-5 8 -10 8 t-10 -8 q-7 -10 -6 -30 z"/>'
-    '<path d="M44 38 q-12 0 -10 12 q2 8 12 9"/>'
-    '<path d="M76 38 q12 0 10 12 q-2 8 -12 9"/>'
-    '<path d="M60 70 l0 12"/><path d="M46 90 q14 -4 28 0"/>'
+    edged_stroke('M40 42 Q24 42 28 58 Q32 70 46 68 M80 42 Q96 42 92 58 Q88 70 74 68', YEL, YEL_D, 7, 3)
+    + edged('<path d="M38 32 H82 V52 Q82 76 60 78 Q38 76 38 52 Z"/>', YEL, YEL_D)
+    + edged('<rect x="55" y="76" width="10" height="10"/>', YEL, YEL_D, 2)
+    + edged('<rect x="42" y="86" width="36" height="12" rx="4"/>', BRN, BRN_D, 3)
+    + f'<path d="{poly(60, 52, 10, 5, inner=4.4)}" fill="{ORG}"/>'
+    + gloss(44, 36, 6, 18, .45)
 )
 
 M['openbook'] = (
-    '<path d="M60 42 q-12 -8 -28 -6 q-3 24 0 48 q16 -2 28 6 q12 -8 28 -6 q3 -24 0 -48 q-16 -2 -28 6 z"/>'
-    '<path d="M60 42 l0 48"/>'
-    '<path d="M40 52 q8 -1 14 2"/><path d="M40 62 q8 -1 14 2"/>'
-    '<path d="M66 54 q8 -3 14 -2"/><path d="M66 64 q8 -3 14 -2"/>'
+    edged('<path d="M20 40 V92 Q42 86 60 94 Q78 86 100 92 V40 Z"/>', ORG, ORG_D)
+    + edged('<path d="M60 40 Q44 30 25 34 V86 Q44 82 60 90 Z M60 40 Q76 30 95 34 V86 Q76 82 60 90 Z"/>',
+            PAPER, PAPER_D, 3)
+    + stroke('M33 46 Q42 44 52 48 M33 56 Q42 54 52 58 M33 66 Q42 64 52 68', LGRY, 3.5)
+    + stroke('M68 48 Q78 44 87 46 M68 58 Q78 54 87 56 M68 68 Q78 64 87 66', LGRY, 3.5)
+    + f'<path d="M78 34 V50 L82 46 L86 50 V33 Z" fill="{RED}"/>'
 )
 
 M['magazine'] = (
-    '<rect x="38" y="28" width="44" height="64" rx="6"/>'
-    '<path d="M46 42 q14 -2 28 0"/>'
-    '<rect x="46" y="52" width="28" height="20" rx="4"/>'
-    '<path d="M46 82 q10 -1 20 0"/>'
+    edged('<rect x="32" y="22" width="56" height="76" rx="6"/>', PAPER, PAPER_D)
+    + f'<path d="M32 38 V28 Q32 22 38 22 H82 Q88 22 88 28 V38 Z" fill="{RED}"/>'
+    + f'<rect x="40" y="27" width="30" height="6" rx="3" fill="{PAPER}"/>'
+    + f'<rect x="40" y="44" width="40" height="30" rx="4" fill="{SKY}"/>'
+    + f'<circle cx="70" cy="53" r="5" fill="{YEL}"/>'
+    + f'<path d="M40 74 L54 58 L64 68 L70 62 L80 74 Z" fill="{GRN}"/>'
+    + ''.join(f'<rect x="40" y="{y}" width="{w}" height="4" rx="2" fill="{GRY}"/>' for y, w in [(80, 36), (88, 24)])
 )
 
 M['magazine_stack'] = (
-    '<rect x="42" y="24" width="40" height="56" rx="6" transform="rotate(6 62 52)"/>'
-    '<rect x="36" y="36" width="44" height="60" rx="6"/>'
-    '<path d="M44 50 q14 -2 28 0"/><rect x="44" y="60" width="28" height="18" rx="4"/>'
+    '<g transform="rotate(-10 50 62)">'
+    + edged('<rect x="26" y="30" width="48" height="64" rx="6"/>', CREAM, CREAM_D)
+    + f'<rect x="32" y="38" width="30" height="5" rx="2.5" fill="{ORG}"/>'
+    + '</g>'
+    + edged('<rect x="46" y="30" width="48" height="66" rx="6"/>', PAPER, PAPER_D)
+    + f'<path d="M46 44 V36 Q46 30 52 30 H88 Q94 30 94 36 V44 Z" fill="{BLU}"/>'
+    + f'<rect x="52" y="34" width="24" height="5" rx="2.5" fill="{PAPER}"/>'
+    + f'<rect x="52" y="50" width="36" height="22" rx="4" fill="{PINK}"/>'
+    + f'<circle cx="70" cy="61" r="6" fill="{PAPER}"/>'
+    + ''.join(f'<rect x="52" y="{y}" width="{w}" height="4" rx="2" fill="{GRY}"/>' for y, w in [(78, 32), (86, 22)])
 )
 
 M['audiobook'] = (
-    '<path d="M36 34 q14 -6 24 0 l0 52 q-10 -6 -24 0 z"/>'
-    '<path d="M74 46 q6 6 6 16 t-6 16"/>'
-    '<path d="M84 38 q10 10 10 24 t-10 24"/>'
+    edged('<rect x="24" y="28" width="46" height="66" rx="6"/>', INK, INK_D)
+    + f'<rect x="64" y="32" width="6" height="58" rx="2" fill="{CREAM}"/>'
+    + f'<rect x="32" y="40" width="24" height="5" rx="2.5" fill="{YEL}"/>'
+    + f'<rect x="32" y="50" width="16" height="4" rx="2" fill="{GRY}"/>'
+    + f'<path d="M50 28 V46 L55 41 L60 46 V28 Z" fill="{RED}"/>'
+    + edged_stroke('M80 48 Q88 60 80 72', PAPER, PAPER_D, 6, 3)
+    + edged_stroke('M91 40 Q104 60 91 80', PAPER, PAPER_D, 6, 3)
 )
 
 M['newspaper'] = (
-    '<path d="M34 32 l52 0 0 56 q0 6 -8 6 l-44 0 q8 0 8 -6 z" transform="rotate(-2 60 62)"/>'
-    '<rect x="42" y="42" width="18" height="16" rx="3"/>'
-    '<path d="M66 44 l12 0 M66 52 l12 0"/>'
-    '<path d="M42 68 q18 -2 36 0"/><path d="M42 78 q18 -2 36 0"/>'
+    edged('<rect x="82" y="38" width="16" height="56" rx="5"/>', PAPER_D, '#BDB4A2')
+    + edged('<rect x="22" y="28" width="68" height="66" rx="6"/>', PAPER, PAPER_D)
+    + f'<rect x="30" y="36" width="52" height="8" rx="4" fill="{INK}"/>'
+    + f'<rect x="30" y="52" width="22" height="18" rx="3" fill="{SKY}"/>'
+    + ''.join(f'<rect x="{x}" y="{y}" width="{w}" height="4" rx="2" fill="{GRY}"/>'
+              for x, y, w in [(58, 52, 24), (58, 60, 24), (58, 68, 16), (30, 78, 52), (30, 86, 40)])
 )
 
 M['deliverybag'] = (
-    '<path d="M38 46 q22 -5 44 0 q4 22 0 44 q-22 5 -44 0 q-4 -22 0 -44 z"/>'
-    '<path d="M48 46 q0 -16 12 -16 t12 16"/>'
-    '<path d="M40 60 q20 -3 40 0"/>'
+    edged_stroke('M48 40 Q48 26 60 26 Q72 26 72 40', INK, INK_D, 6, 3)
+    + edged('<rect x="28" y="38" width="64" height="56" rx="10"/>', INK, INK_D)
+    + f'<rect x="28" y="38" width="64" height="12" rx="6" fill="#3E4650"/>'
+    + edged('<rect x="42" y="60" width="36" height="20" rx="5"/>', GRN, GRN_D, 2)
+    + f'<path d="M58 64 L52 72 H60 L56 78 L66 69 H59 L63 64 Z" fill="{PAPER}"/>'
+    + gloss(34, 41, 16, 3, .3)
 )
 
 M['gift'] = (
-    '<path d="M34 52 l52 0 -2 36 q-24 4 -48 0 z"/>'
-    '<path d="M30 42 l60 0 0 10 -60 0 z"/>'
-    '<path d="M60 42 l0 46"/>'
-    '<path d="M60 40 q-16 2 -14 -8 q2 -8 14 8 z"/>'
-    '<path d="M60 40 q16 2 14 -8 q-2 -8 -14 8 z"/>'
+    edged('<ellipse cx="49" cy="40" rx="11" ry="7" transform="rotate(20 49 40)"/>'
+          '<ellipse cx="71" cy="40" rx="11" ry="7" transform="rotate(-20 71 40)"/>', YEL, YEL_D, 3)
+    + edged('<rect x="30" y="56" width="60" height="38" rx="4"/>', PAPER, PAPER_D)
+    + edged('<rect x="25" y="45" width="70" height="14" rx="4"/>', PAPER, PAPER_D, 3)
+    + f'<rect x="55" y="45" width="10" height="49" fill="{YEL}"/>'
+    + f'<circle cx="60" cy="45" r="6" fill="{YEL_D}"/>'
 )
 
 M['megaphone'] = (
-    '<path d="M36 54 l34 -20 q6 22 0 44 l-34 -16 q-3 -4 0 -8 z"/>'
-    '<path d="M38 64 l4 20 q6 3 10 0 l-3 -15"/>'
-    '<path d="M82 48 q6 8 6 14 t-6 14" transform="rotate(-4 85 62)"/>'
+    edged('<rect x="46" y="66" width="9" height="20" rx="3"/>', GRY, GRY_D, 3)
+    + edged('<path d="M38 50 L80 30 V90 L38 70 Z"/>', PAPER, PAPER_D)
+    + edged('<ellipse cx="80" cy="60" rx="7" ry="30"/>', GRY, GRY_D, 0)
+    + edged('<rect x="24" y="48" width="16" height="24" rx="5"/>', RED, RED_D)
+    + stroke('M94 42 L102 36 M96 60 H106 M94 78 L102 84', YEL, 5)
 )
 
 M['gradcap'] = (
-    '<path d="M60 34 l34 14 -34 14 -34 -14 z"/>'
-    '<path d="M42 56 l0 18 q18 10 36 0 l0 -18"/>'
-    '<path d="M90 50 l0 20"/><circle cx="90" cy="76" r="3.5"/>'
+    edged('<path d="M38 52 V72 Q60 84 82 72 V52 L60 62 Z"/>', '#3A424C', INK_D)
+    + edged('<path d="M60 28 L100 46 L60 64 L20 46 Z" stroke-width="4" stroke-linejoin="round"/>', INK, INK_D)
+    .replace(f'fill="{INK}"', f'fill="{INK}" stroke="{INK}"')
+    .replace(f'fill="{INK_D}"', f'fill="{INK_D}" stroke="{INK_D}"')
+    + stroke('M60 46 L88 54 V72', YEL, 3.5)
+    + edged('<rect x="84" y="70" width="8" height="14" rx="3"/>', YEL, YEL_D, 2)
+    + f'<circle cx="60" cy="46" r="3.5" fill="{YEL}"/>'
+    + '<path d="M40 44 L56 37" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity=".3"/>'
 )
 
 M['globe'] = (
-    '<circle cx="60" cy="60" r="28"/>'
-    '<ellipse cx="60" cy="60" rx="12" ry="28"/>'
-    '<path d="M34 50 q26 -5 52 0"/><path d="M34 70 q26 5 52 0"/>'
+    edged('<circle cx="60" cy="60" r="32"/>', BLU, BLU_D, 5)
+    + edged('<path d="M40 42 Q50 34 58 40 Q62 48 54 52 Q46 54 46 64 Q38 66 34 58 Q32 48 40 42 Z"/>'
+            '<path d="M68 56 Q80 52 86 62 Q88 74 76 80 Q66 76 66 68 Q62 62 68 56 Z"/>'
+            '<path d="M66 32 Q74 30 80 36 Q76 40 70 39 Z"/>', GRN, GRN_D, 2)
+    + '<path d="M40 38 Q46 32 54 30" fill="none" stroke="#FFFFFF" stroke-width="4" '
+      'stroke-linecap="round" opacity=".5"/>'
 )
 
 M['dumbbell'] = (
-    '<path d="M44 60 q16 -3 32 0" transform="rotate(-6 60 60)"/>'
-    '<g transform="rotate(-6 60 60)">'
-    '<rect x="30" y="44" width="10" height="32" rx="5"/>'
-    '<rect x="80" y="44" width="10" height="32" rx="5"/>'
-    '<rect x="20" y="50" width="8" height="20" rx="4"/>'
-    '<rect x="92" y="50" width="8" height="20" rx="4"/></g>'
+    edged('<rect x="34" y="56" width="52" height="8" rx="4"/>', GRY, GRY_D, 3)
+    + edged('<rect x="20" y="40" width="13" height="40" rx="5"/><rect x="87" y="40" width="13" height="40" rx="5"/>',
+            INK, INK_D)
+    + edged('<rect x="33" y="46" width="9" height="28" rx="3"/><rect x="78" y="46" width="9" height="28" rx="3"/>',
+            INK, INK_D)
+    + gloss(23, 44, 4, 14, .35) + gloss(90, 44, 4, 14, .35)
 )
 
 M['sneaker'] = (
-    '<path d="M30 72 q2 -14 12 -14 q10 1 16 -8 q16 12 32 14 q6 2 6 8 l0 6 q-33 4 -66 0 z"/>'
-    '<path d="M30 84 q33 4 66 0"/>'
-    '<path d="M54 58 l6 6 M62 54 l6 6"/>'
+    edged('<rect x="20" y="78" width="82" height="13" rx="6.5"/>', PAPER, PAPER_D)
+    + edged('<path d="M24 80 Q22 62 32 56 L50 48 Q58 60 72 62 L90 68 Q100 72 98 80 Z"/>', ORG, ORG_D, 0)
+    + f'<path d="M32 56 L50 48 Q53 53 56 55 L38 64 Q34 60 32 56 Z" fill="{INK}"/>'
+    + stroke('M58 58 L64 52 M66 61 L72 55 M74 63 L80 58', PAPER, 3.5)
+    + f'<path d="M86 66 Q98 70 98 80 H82 Q82 72 86 66 Z" fill="{PAPER}"/>'
+    + gloss(28, 68, 18, 3.5, .5)
 )
 
-# ── 固定費用モチーフ（クイック追加メニュー用。2026-08 追加）──────────────────
 M['house'] = (
-    '<path d="M32 62 q28 -26 56 0" />'
-    '<path d="M38 58 l1 32 q21 4 42 0 l1 -32"/>'
-    '<path d="M53 90 l0 -18 q7 -3 14 0 l0 18"/>'
+    edged('<rect x="72" y="36" width="10" height="20" rx="2"/>', RED, RED_D, 3)
+    + edged('<rect x="36" y="56" width="48" height="38" rx="5"/>', PAPER, PAPER_D)
+    + edged_stroke('M27 62 L60 33 L93 62', RED, RED_D, 10)
+    + f'<rect x="52" y="70" width="16" height="24" rx="4" fill="{ORG}"/>'
+    + f'<circle cx="64" cy="82" r="1.8" fill="{ORG_D}"/>'
+    + f'<rect x="72" y="66" width="7" height="7" rx="2" fill="{BLU}"/>'
 )
 
 M['bulb'] = (
-    '<path d="M60 28 q22 1 22 22 q0 10 -8 17 q-4 3 -4 9 l-20 0 q0 -6 -4 -9 q-8 -7 -8 -17 q0 -21 22 -22 z"/>'
-    '<path d="M52 84 q8 2 16 0"/><path d="M54 92 q6 2 12 0"/>'
-    '<path d="M56 62 l4 8 4 -8"/>'
+    edged('<path d="M60 26 a24 24 0 0 1 14 43.5 V76 H46 V69.5 A24 24 0 0 1 60 26 Z"/>', '#FFF8DC', '#E9C25A')
+    + stroke('M53 72 V60 l7 6 7 -6 V72', ORG, 3.5)
+    + edged('<rect x="45" y="78" width="30" height="7" rx="3.5"/>'
+            '<rect x="47" y="87" width="26" height="7" rx="3.5"/>', GRY, GRY_D, 2)
+    + edged('<rect x="54" y="96" width="12" height="5" rx="2.5"/>', INK, INK_D, 2)
+    + stroke('M47 40 a16 16 0 0 1 8 -6', '#FFFFFF', 4, .65)
 )
 
 M['flame'] = (
-    '<path d="M60 26 q4 14 14 22 q12 10 10 24 q-2 18 -24 20 q-22 -2 -24 -20 q-2 -14 10 -24 q10 -8 14 -22 z"/>'
-    '<path d="M60 58 q8 6 6 14 q-1 8 -6 10 q-5 -2 -6 -10 q-2 -8 6 -14 z"/>'
+    edged('<rect x="26" y="92" width="68" height="7" rx="3.5"/>', INK, INK_D, 3)
+    + edged('<path d="M60 22 Q80 44 82 62 Q84 88 60 94 Q36 88 38 62 Q40 48 52 38 '
+            'Q53 52 60 56 Q56 40 60 22 Z"/>', BLU, BLU_D)
+    + f'<path d="M60 58 Q72 70 71 80 Q70 90 60 90 Q50 90 49 80 Q49 70 60 58 Z" fill="{SKY}"/>'
+    + f'<path d="M60 72 Q66 78 65 84 Q63 88 60 88 Q57 88 55 84 Q54 78 60 72 Z" fill="{PAPER}"/>'
+    + gloss(44, 62, 4, 12, .45)
 )
 
 M['droplet'] = (
-    '<path d="M60 26 q22 26 22 42 q0 20 -22 22 q-22 -2 -22 -22 q0 -16 22 -42 z"/>'
-    '<path d="M48 68 q1 12 12 14"/>'
+    edged('<path d="M60 22 Q86 54 86 70 A26 26 0 0 1 34 70 Q34 54 60 22 Z"/>', '#DFF4FF', '#9CCDEB', 5)
+    + f'<path d="M60 52 Q72 66 72 74 A12 12 0 0 1 48 74 Q48 66 60 52 Z" fill="{SKY}"/>'
+    + '<path d="M44 66 Q44 56 52 46" fill="none" stroke="#FFFFFF" stroke-width="5" '
+      'stroke-linecap="round" opacity=".9"/>'
 )
 
 M['car'] = (
-    '<path d="M32 66 q2 -12 10 -14 q4 -12 18 -12 q14 0 18 12 q8 2 10 14 q1 8 -4 10 l-48 0 q-5 -2 -4 -10 z"/>'
-    '<circle cx="44" cy="80" r="7"/><circle cx="76" cy="80" r="7"/>'
-    '<path d="M48 52 q12 -3 24 0"/>'
+    edged('<path d="M22 76 Q22 64 33 62 L44 46 Q46 42 52 42 H70 Q76 42 78 46 L89 62 '
+          'Q98 64 98 76 V82 Q98 86 94 86 H26 Q22 86 22 82 Z"/>', RED, RED_D)
+    + f'<path d="M48 48 H58 V62 H40 Z M64 48 H72 L80 62 H64 Z" fill="#CDEBFF"/>'
+    + f'<rect x="88" y="68" width="8" height="5" rx="2.5" fill="{YEL}"/>'
+    + f'<rect x="24" y="68" width="6" height="5" rx="2.5" fill="{ORG}"/>'
+    + edged('<circle cx="40" cy="86" r="10"/><circle cx="80" cy="86" r="10"/>', INK, INK_D, 2)
+    + f'<circle cx="40" cy="86" r="4" fill="{GRY}"/><circle cx="80" cy="86" r="4" fill="{GRY}"/>'
+    + gloss(34, 66, 22, 3.5, .45)
 )
 
 M['umbrella'] = (
-    '<path d="M28 58 q4 -28 32 -30 q28 2 32 30 q-8 -6 -16 0 q-8 -6 -16 0 q-8 -6 -16 0 q-8 -6 -16 0 z"/>'
-    '<path d="M60 60 l0 26 q0 8 -8 8 q-6 0 -7 -6"/>'
-    '<path d="M60 28 l0 -2"/>'
+    edged_stroke('M60 60 V88 Q60 96 52 96 Q45 96 45 89', LGRY, GRY, 6, 2)
+    + edged('<path d="M22 62 Q24 28 60 26 Q96 28 98 62 Q89 55 79 62 Q70 55 60 62 '
+            'Q50 55 41 62 Q31 55 22 62 Z"/>', YEL, YEL_D)
+    + f'<path d="M60 26 Q46 40 41 62 Q50 55 60 62 Q70 55 79 62 Q74 40 60 26 Z" fill="{ORG}"/>'
+    + f'<circle cx="60" cy="24" r="4" fill="{INK}"/>'
+    + gloss(34, 40, 4, 12, .5)
 )
 
 M['piggybank'] = (
-    '<path d="M36 62 q0 -20 24 -20 q22 0 24 16 q8 1 8 8 q0 6 -7 6 q-3 10 -12 13 l0 7 -9 0 -2 -6 q-6 1 -10 0 l-2 6 -9 0 0 -8 q-14 -6 -5 -22 z" transform="rotate(-2 60 60)"/>'
-    '<path d="M52 40 q8 -3 16 0"/>'
-    '<circle cx="72" cy="56" r="2.5"/>'
+    edged('<rect x="40" y="82" width="10" height="14" rx="4"/><rect x="68" y="82" width="10" height="14" rx="4"/>',
+          PINK, PINK_D, 2)
+    + edged('<ellipse cx="58" cy="66" rx="32" ry="24"/><path d="M40 48 L44 34 L54 44 Z"/>', PINK, PINK_D)
+    + edged('<ellipse cx="89" cy="66" rx="8" ry="9"/>', '#FF97BC', PINK_D, 2)
+    + '<circle cx="87" cy="64" r="1.8" fill="#C2557F"/><circle cx="91" cy="68" r="1.8" fill="#C2557F"/>'
+    + f'<circle cx="74" cy="58" r="3" fill="{INK}"/>'
+    + '<rect x="50" y="45" width="18" height="5" rx="2.5" fill="#C2557F"/>'
+    + edged('<circle cx="59" cy="34" r="9"/>', YEL, YEL_D, 3)
+    + f'<path d="M59 30 v8" stroke="{YEL_D}" stroke-width="3" stroke-linecap="round"/>'
+    + gloss(40, 54, 14, 4, .55)
 )
 
-# ── サービス → (色, モチーフ, 回転) 対応表（開発者承認済み） ─────────────────
 SERVICES = [
-    ('app_store',              '#4A90D9', 'smartphone', -2),
-    ('google_play',            '#34A853', 'smartphone', 2),
-    ('netflix',                '#E50914', 'popcorn', -2),
-    ('amazon_prime',           '#00A8E1', 'box', 2),
-    ('disney_plus',            '#113CCF', 'shootingstar', 0),
-    ('unext',                  '#1D1D1D', 'clapperboard', -2),
-    ('dazn',                   '#232323', 'soccer', 0),
-    ('hulu',                   '#1CE783', 'tv', 2),
-    ('abema',                  '#00D452', 'remote', -2),
-    ('danime',                 '#EE7700', 'sparkle', 0),
-    ('lemino',                 '#8B5CF6', 'projector', -2),
-    ('fod',                    '#E60012', 'monitor', 2),
-    ('telasa',                 '#00B5AD', 'reel', 0),
-    ('wowow',                  '#0068B7', 'parabola', 0),
-    ('skyperfectv',            '#00A0E9', 'satellite', 6),
-    ('dmm_tv',                 '#17153A', 'ticket', -3),
-    ('niconico_premium',       '#252525', 'bubble', 2),
-    ('spotify',                '#1DB954', 'headphones', -2),
-    ('apple_music',            '#FA243C', 'note', 2),
-    ('amazon_music',           '#46C3D0', 'equalizer', 0),
-    ('youtube_premium',        '#FF0000', 'crown', -2),
-    ('line_music',             '#06C755', 'microphone', 2),
-    ('chatgpt',                '#10A37F', 'robot', 0),
-    ('claude',                 '#DA7756', 'quill', 0),
-    ('adobe_cc',               '#FA0F00', 'palette', -2),
-    ('microsoft_365',          '#D83B01', 'document', 2),
-    ('google_one',             '#4285F4', 'folder', -2),
-    ('icloud',                 '#3693F3', 'cloud', 0),
-    ('dropbox',                '#0061FF', 'openbox', 2),
-    ('canva',                  '#00C4CC', 'pencil_ruler', 0),
-    ('notion',                 '#191919', 'notebook', -2),
-    ('github_copilot',         '#24292F', 'code', 0),
-    ('nintendo_switch_online', '#E60012', 'gamepad', -2),
-    ('playstation_plus',       '#00439C', 'trophy', 0),
-    ('xbox_game_pass',         '#107C10', 'gamepad', 2),
-    ('kindle_unlimited',       '#144E7A', 'openbook', 0),
-    ('dmagazine',              '#CC0033', 'magazine', -2),
-    ('rakuten_magazine',       '#BF0000', 'magazine_stack', 0),
-    ('audible',                '#F8991C', 'audiobook', 0),
-    ('nikkei',                 '#003A70', 'newspaper', 0),
-    ('uber_one',               '#06C167', 'deliverybag', 2),
-    ('lyp_premium',            '#FF0033', 'gift', -2),
-    ('x_premium',              '#0F1419', 'megaphone', 0),
-    ('studysapuri',            '#00A0E2', 'gradcap', 0),
-    ('duolingo',               '#58CC02', 'globe', -2),
-    ('chocozap',               '#FFD800', 'dumbbell', 0),
-    ('anytime_fitness',        '#5F249F', 'sneaker', -2),
-    ('submana_premium',        '#6E9080', 'piggybank', 0),
+    ('app_store',              '#4A90D9', 'smartphone'),
+    ('google_play',            '#34A853', 'smartphone'),
+    ('netflix',                '#E50914', 'popcorn'),
+    ('amazon_prime',           '#00A8E1', 'box'),
+    ('disney_plus',            '#113CCF', 'shootingstar'),
+    ('unext',                  '#1D1D1D', 'clapperboard'),
+    ('dazn',                   '#232323', 'soccer'),
+    ('hulu',                   '#1CE783', 'tv'),
+    ('abema',                  '#00D452', 'remote'),
+    ('danime',                 '#EE7700', 'sparkle'),
+    ('lemino',                 '#8B5CF6', 'projector'),
+    ('fod',                    '#E60012', 'monitor'),
+    ('telasa',                 '#00B5AD', 'reel'),
+    ('wowow',                  '#0068B7', 'parabola'),
+    ('skyperfectv',            '#00A0E9', 'satellite'),
+    ('dmm_tv',                 '#17153A', 'ticket'),
+    ('niconico_premium',       '#252525', 'bubble'),
+    ('spotify',                '#1DB954', 'headphones'),
+    ('apple_music',            '#FA243C', 'note'),
+    ('amazon_music',           '#46C3D0', 'equalizer'),
+    ('youtube_premium',        '#FF0000', 'crown'),
+    ('line_music',             '#06C755', 'microphone'),
+    ('chatgpt',                '#10A37F', 'robot'),
+    ('claude',                 '#DA7756', 'quill'),
+    ('adobe_cc',               '#FA0F00', 'palette'),
+    ('microsoft_365',          '#D83B01', 'document'),
+    ('google_one',             '#4285F4', 'folder'),
+    ('icloud',                 '#3693F3', 'cloud'),
+    ('dropbox',                '#0061FF', 'openbox'),
+    ('canva',                  '#00C4CC', 'pencil_ruler'),
+    ('notion',                 '#191919', 'notebook'),
+    ('github_copilot',         '#24292F', 'code'),
+    ('nintendo_switch_online', '#E60012', 'gamepad'),
+    ('playstation_plus',       '#00439C', 'trophy'),
+    ('xbox_game_pass',         '#107C10', 'gamepad'),
+    ('kindle_unlimited',       '#144E7A', 'openbook'),
+    ('dmagazine',              '#CC0033', 'magazine'),
+    ('rakuten_magazine',       '#BF0000', 'magazine_stack'),
+    ('audible',                '#F8991C', 'audiobook'),
+    ('nikkei',                 '#003A70', 'newspaper'),
+    ('uber_one',               '#06C167', 'deliverybag'),
+    ('lyp_premium',            '#FF0033', 'gift'),
+    ('x_premium',              '#0F1419', 'megaphone'),
+    ('studysapuri',            '#00A0E2', 'gradcap'),
+    ('duolingo',               '#58CC02', 'globe'),
+    ('chocozap',               '#FFD800', 'dumbbell'),
+    ('anytime_fitness',        '#5F249F', 'sneaker'),
+    ('submana_premium',        '#6E9080', 'piggybank'),
     # ── 固定費（クイック追加メニュー用。catalog.json の色と揃える）──────────
-    ('rent',                   '#8D6E63', 'house', 0),
-    ('electricity',            '#F9A825', 'bulb', 0),
-    ('gas',                    '#EF6C00', 'flame', 0),
-    ('water',                  '#039BE5', 'droplet', 0),
-    ('mobile_plan',            '#5E35B1', 'smartphone', -2),
-    ('parking',                '#546E7A', 'car', 0),
-    ('insurance',              '#00897B', 'umbrella', -2),
-    ('nhk',                    '#3949AB', 'tv', 2),
+    ('rent',                   '#8D6E63', 'house'),
+    ('electricity',            '#F9A825', 'bulb'),
+    ('gas',                    '#EF6C00', 'flame'),
+    ('water',                  '#039BE5', 'droplet'),
+    ('mobile_plan',            '#5E35B1', 'smartphone'),
+    ('parking',                '#546E7A', 'car'),
+    ('insurance',              '#00897B', 'umbrella'),
+    ('nhk',                    '#3949AB', 'tv'),
 ]
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for sid, color, motif, rot in SERVICES:
-        svg = icon(color, M[motif], rot=rot)
+    for sid, color, motif in SERVICES:
         with open(os.path.join(OUT, f'{sid}.svg'), 'w') as f:
-            f.write(svg)
+            f.write(tile(color, M[motif]))
     print(f'generated {len(SERVICES)} icons -> {os.path.abspath(OUT)}')
 
 

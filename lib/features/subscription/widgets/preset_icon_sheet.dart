@@ -8,7 +8,7 @@ import '../../../core/utils/preset_icons.dart';
 import '../../../core/widgets/pressable.dart';
 import '../../cancellation/cancel_guide_data.dart';
 
-/// プリセットアイコン（スケッチ風・48種）を選ぶボトムシート。
+/// プリセットアイコン（ぷっくりフラット絵柄）を選ぶボトムシート。
 /// 収録とカテゴリは「解約方法」タブ（[kCancelGuideEntries]）と共通。
 /// 選ばれたら `preset:<id>` を返す（キャンセル時は null）。
 Future<String?> showPresetIconSheet(BuildContext context) {

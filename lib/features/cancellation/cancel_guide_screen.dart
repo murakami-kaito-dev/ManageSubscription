@@ -219,7 +219,7 @@ class _EntryRow extends StatelessWidget {
             horizontal: AppSpacing.lg, vertical: AppSpacing.lg),
         child: Row(
           children: [
-            // サービスごとのプリセットアイコン（スケッチ風・ロゴ非使用）。
+            // サービスごとのプリセットアイコン（ぷっくりフラット絵柄・ロゴ非使用）。
             SvgPicture.asset(
               'assets/preset_icons/${entry.id}.svg',
               width: 30,
