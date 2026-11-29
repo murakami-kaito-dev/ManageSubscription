@@ -8,6 +8,18 @@
 
 ---
 
+## 2.3.1 (build 23) — 2026-11-19 · TestFlight のみ（期限切れの差し替え）
+
+公開中の 2.3.0 と**同じコード**。TestFlight のビルドが 90 日で期限切れになったため上げ直し。
+2.3.0 は公開済みでトレインが閉じており同じバージョンでは受け付けないため、パッチ番号だけ 2.3.1 に上げた（App Store には未提出）。
+
+**署名の注意（今回ハマった点）**：`flutter build ipa` は「Team Provisioning Profile が署名証明書 Apple Development: Created via API を含まない」で archive 失敗。
+`flutter build ios --release --config-only` → `xcodebuild archive` と `xcodebuild -exportArchive`（`destination=upload`）に
+`-allowProvisioningUpdates -authenticationKeyPath/-ID/-IssuerID`（Admin の ASC API キー）を付けると、プロファイルが自動更新されて通る。
+
+**配信**: TestFlight 内部グループ「自分のみ」（処理 VALID、IN_BETA_TESTING）
+**状態**: TestFlight 配布中
+
 ## 2.3.0 (build 22) — 2026-08-20 · App Store Connect（審査中・再提出／TestFlightにも同ビルド）
 
 **このビルドが v2.3.0 の審査対象**（build 21 は下記の手入力ボタン調整を含まないため取りやめ、
