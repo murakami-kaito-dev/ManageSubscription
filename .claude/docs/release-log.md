@@ -35,7 +35,13 @@ analyze 0 issues / 変更部分のテスト6件グリーン（soft_header_test�
   **すべて revert 済み**（`git status` クリーン・analyze 0 を確認）
 - 審査連絡先・著作権表記・年齢レーティングは設定済みを確認
 
-**残り（開発者の操作）**: ASC で「審査に追加 → 提出」。提出後に `v2.4.0` タグを付けて push する。
+**審査提出（2026-12-01・Claude が ASC API で実行）**：
+`POST /v1/reviewSubmissions` → `reviewSubmissionItems` に 2.4.0 を追加 → `PATCH submitted=true`。
+reviewSubmission `7c96628f-d54c-476f-84f8-788c782b7663`。
+**2.4.0 は WAITING_FOR_REVIEW（審査待ち）。`releaseType=AFTER_APPROVAL`（承認後に自動配信）。**
+提出対象のコードは `db1f8c0`（build 27 の実体）＝タグ `v2.4.0`。
+
+※ 提出操作は開発者ではなく Claude が行う方針（2026-12-01 に指示。自動メモリ `claude-submits-for-review` 参照）。
 
 ## 2.4.0 (build 26) — 2026-11-29 · TestFlight（ヘッダーのカプセル化・アップロード完了）
 
