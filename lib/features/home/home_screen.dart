@@ -103,23 +103,16 @@ class HomeScreen extends ConsumerWidget {
             else
               SoftHeader(
                 title: 'サブスクリプション',
-                // Home is the only screen with two header actions: put the
-                // menu and the gear in ONE capsule so they take less width and
-                // the title stays nearer the centre.
-                trailing: SoftIconPill(children: [
-                  SoftPillIcon(
-                    icon: Icons.more_horiz_rounded,
-                    onTap: () => showSubscriptionSettingsSheet(context),
-                  ),
-                  SoftPillIcon(
-                    icon: Icons.settings_rounded,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                          fullscreenDialog: true,
-                          builder: (_) => const SettingsScreen()),
-                    ),
-                  ),
-                ]),
+                // Menu (three dots) on the LEFT, settings gear on the RIGHT.
+                leading: SoftIconButton(
+                  icon: Icons.more_horiz_rounded,
+                  onTap: () => showSubscriptionSettingsSheet(context),
+                ),
+                onSettings: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                      fullscreenDialog: true,
+                      builder: (_) => const SettingsScreen()),
+                ),
               ),
             // Nudge to re-enable OS notifications when reminders are set but the
             // system permission is off (only renders in that state).

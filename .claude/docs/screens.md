@@ -3,9 +3,7 @@
 共通ヘッダー `SoftHeader`: **左スロット=各タブ固有アクション**、中央=タイトル、
 **右スロット=設定歯車（`onSettings`）**。歯車は全タブ右上、閉じる/戻るは開いた側に合わせる。
 タイトルの配置は `CustomMultiChildLayout`：**画面中央**に置き、左右スロットに当たるぶんだけ寄せる
-（狭い画面ではタイトルが左に寄り、最後は `ellipsis`。重ならない）。
-右スロットにアイコンを複数並べたいときは `SoftIconPill`（トラック型のカプセル）に
-`SoftPillIcon` を入れて `trailing` に渡す（影はカプセルだけ・アイコン各40pt幅）。現状はホームのみ。
+（狭い画面ではタイトルが寄り、最後は `ellipsis`。重ならない）。
 
 タブ構成: `HomeShell`（ボトムナビ: ホーム/分析/カレンダー/支払い履歴/解約方法）＋ 各タブ上に
 アプリ内リマインダー（`ForegroundReminderHost`）が重なる。
@@ -13,7 +11,7 @@
 ---
 
 ## ホーム（`features/home/home_screen.dart`）
-- ヘッダー: 右上の**トラック型カプセル**（`SoftIconPill`）に「…」メニュー（`showSubscriptionSettingsSheet` = 表示/管理/並べ替え）と歯車（設定）を並べる。ホームのみ（2026-11-29 に「…」を左上から移動 → 同日カプセル化）
+- ヘッダー: 左=「…」メニュー（`showSubscriptionSettingsSheet` = 表示/管理/並べ替え）、右=歯車（設定）
 - 「今月の合計」カード: 当月請求合計（メイン通貨換算）。巨大でも `FittedBox` で自動縮小
 - サブスク一覧: `SubscriptionTile`（アイコン=`SubscriptionAvatar`、名称、次回支払日、金額/周期、支払いまで残日数、下部にゲージ=`periodProgress`）
 - タップ→編集画面（`SubscriptionFormScreen(existing:)`）。右下 FAB→新規追加
